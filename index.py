@@ -1,9 +1,9 @@
 """Vercel Python entrypoint (ASGI).
 
-Signal Desk's interactive UI is Streamlit and needs a persistent server
-(Streamlit Community Cloud, Render, Railway, or local `streamlit run`).
-Vercel serverless Python cannot host Streamlit. This module only satisfies
-Vercel's required `app` export and points operators at the real runtime.
+The interactive UI is the React SPA served by ``api.main:app`` (local / Render).
+Vercel’s Python runtime cannot host long-running research jobs or the full stack;
+this module only satisfies Vercel’s required ``app`` export and points operators
+at the real runtime.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ app = FastAPI(title="Signal Desk", docs_url=None, redoc_url=None)
 
 @app.get("/", response_model=None)
 def home():
-    target = os.getenv("STREAMLIT_APP_URL", "").strip()
+    target = os.getenv("SIGNALDESK_APP_URL", os.getenv("STREAMLIT_APP_URL", "")).strip()
     if target:
         return RedirectResponse(url=target, status_code=307)
     return HTMLResponse(
@@ -36,18 +36,17 @@ def home():
 <body>
   <h1>Signal Desk</h1>
   <p>
-    This repository is a <strong>Streamlit</strong> research desk. Vercel’s Python
-    runtime only runs short-lived ASGI/WSGI functions, so the full dashboard is not
-    hosted on this URL.
+    The primary UI is a <strong>React</strong> desk served by FastAPI
+    (<code>uvicorn api.main:app</code>). Vercel’s Python runtime only runs
+    short-lived ASGI functions, so the full dashboard is not hosted on this URL.
   </p>
   <p>Run locally:</p>
   <pre><code>pip install -r requirements.txt
-streamlit run streamlit_app.py</code></pre>
+cd frontend &amp;&amp; npm install &amp;&amp; npm run build
+uvicorn api.main:app --reload --port 8000</code></pre>
   <p>
-    For a public demo, deploy <code>streamlit_app.py</code> on
-    <a href="https://share.streamlit.io/">Streamlit Community Cloud</a>
-    or Render (see <code>render.yaml</code>), then set
-    <code>STREAMLIT_APP_URL</code> on this Vercel project to redirect here.
+    For a public demo, deploy on Render (see <code>render.yaml</code>), then set
+    <code>SIGNALDESK_APP_URL</code> on this Vercel project to redirect here.
   </p>
 </body>
 </html>""",
@@ -57,4 +56,4 @@ streamlit run streamlit_app.py</code></pre>
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "ui": "streamlit", "entrypoint": "streamlit_app.py"}
+    return {"status": "ok", "ui": "react", "entrypoint": "api.main:app"}

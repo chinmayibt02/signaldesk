@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -40,6 +41,7 @@ class DeskService:
         self.root = root
         self.db_path = settings.signal_desk_db_path
         self._running = False
+        self._research_lock = threading.Lock()
 
     @classmethod
     def from_root(cls, root: Path) -> DeskService:
@@ -119,7 +121,7 @@ class DeskService:
         ]
 
     def start_research(self, company_id: str) -> ResearchResult:
-        if self._running:
+        if not self._research_lock.acquire(blocking=False):
             return {"status": "already_running", "report": None, "detail": ""}
         self._running = True
         try:
@@ -148,6 +150,7 @@ class DeskService:
             return {"status": report.status, "report": report, "detail": ""}
         finally:
             self._running = False
+            self._research_lock.release()
 
     def latest_forecast(self, company_id: str) -> Forecast | None:
         if not self._table("forecasts"):
@@ -174,25 +177,38 @@ class DeskService:
             panel_samples.extend(built.samples)
             dropped += built.dropped_incomplete
         if not panel_samples:
-            bars = self._bars(company_id)
-            dataset = build_dataset(bars, benchmark, company_id, horizon=horizon)
+            dataset = build_dataset(
+                self._bars(company_id),
+                benchmark,
+                company_id,
+                horizon=horizon,
+            )
         else:
             enriched = enrich_cross_section(panel_samples)
             company_samples = [sample for sample in enriched if sample.company_id == company_id]
             labelled = sum(1 for sample in company_samples if sample.label is not None)
             if labelled == 0:
-                return {
-                    "status": "insufficient",
-                    "detail": "No labelled sessions remain after cross-sectional enrichment.",
-                    "forecast": None,
-                }
-            dataset = DatasetBuild(
-                status="ok",
-                reason="",
-                samples=company_samples,
-                labelled_rows=labelled,
-                dropped_incomplete=dropped,
-            )
+                # Selected name missing from the panel (e.g. no stored bars) — explain
+                # that clearly instead of blaming cross-sectional enrichment.
+                dataset = build_dataset(
+                    self._bars(company_id),
+                    benchmark,
+                    company_id,
+                    horizon=horizon,
+                )
+                if dataset.status != "ok" or dataset.labelled_rows == 0:
+                    detail = dataset.reason or (
+                        f"No labelled sessions for {company_id} after building the universe panel."
+                    )
+                    return {"status": "insufficient", "detail": detail, "forecast": None}
+            else:
+                dataset = DatasetBuild(
+                    status="ok",
+                    reason="",
+                    samples=company_samples,
+                    labelled_rows=labelled,
+                    dropped_incomplete=dropped,
+                )
         fitted = fit_forecast(
             dataset,
             benchmark=self.settings.signal_desk_benchmark,

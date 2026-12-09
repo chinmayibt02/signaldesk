@@ -103,6 +103,13 @@ def test_structured_output_is_validated():
     def transport(**kwargs):
         assert kwargs["response_format"]["type"] == "json_schema"
         assert "tools" not in kwargs
+        schema = kwargs["response_format"]["json_schema"]["schema"]
+        assert schema["additionalProperties"] is False
+        assert schema["required"] == ["answer"]
+        # json_schema mode must not also dump the full schema into the prompt.
+        system = kwargs["messages"][0]["content"]
+        assert '"properties"' not in system
+        assert "response_format" in system
         return Completion('{"answer": "from-model"}')
 
     result = GroqLLMClient(_settings(), transport).complete_structured(
@@ -113,6 +120,19 @@ def test_structured_output_is_validated():
     assert result.status == "ok"
     assert result.parsed == {"answer": "from-model"}
     Answer.model_validate(result.parsed)
+
+
+def test_strict_schema_marks_nested_defs():
+    from src.llm.client import _strict_json_schema
+    from src.research.schemas import AgentDraft
+
+    schema = _strict_json_schema(AgentDraft)
+    assert schema["additionalProperties"] is False
+    assert "summary" in schema["required"]
+    assert "key_findings" in schema["required"]
+    key_finding = schema["$defs"]["KeyFinding"]
+    assert key_finding["additionalProperties"] is False
+    assert set(key_finding["required"]) == set(key_finding["properties"])
 
 
 def test_invalid_json_does_not_invent_fields(monkeypatch: pytest.MonkeyPatch):
@@ -144,10 +164,12 @@ def test_invalid_json_does_not_invent_fields(monkeypatch: pytest.MonkeyPatch):
 
 def test_json_schema_rejection_falls_back_to_json_object():
     modes = []
+    systems = []
 
     def transport(**kwargs):
         mode = kwargs["response_format"]["type"]
         modes.append(mode)
+        systems.append(kwargs["messages"][0]["content"])
         if mode == "json_schema":
             raise StatusError(400, "response_format json_schema is not supported for this model")
         return Completion('{"answer": "object-mode"}')
@@ -158,6 +180,8 @@ def test_json_schema_rejection_falls_back_to_json_object():
         schema=Answer,
     )
     assert modes == ["json_schema", "json_object"]
+    assert '"properties"' not in systems[0]
+    assert '"properties"' in systems[1]
     assert result.status == "ok"
     assert result.parsed == {"answer": "object-mode"}
 

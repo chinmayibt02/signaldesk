@@ -607,13 +607,27 @@ Historical data availability depends on the selected provider and its limitation
 
 ### Step 6: Run the application
 
+Primary UI (React + FastAPI):
+
+```bash
+uvicorn api.main:app --reload --port 8000
+```
+
+In another terminal:
+
+```bash
+cd frontend && npm install && npm run dev
+```
+
+Open the Vite URL (usually `http://127.0.0.1:5173`). For a single-process demo after `npm run build`, open `http://127.0.0.1:8000`.
+
+Optional Streamlit UI:
+
 ```bash
 streamlit run streamlit_app.py
 ```
 
-Open the local Streamlit URL displayed in your terminal.
-
-> **Hosting note:** Signal Desk is a Streamlit app. Vercel’s Python runtime only supports ASGI/WSGI functions, so it cannot run the dashboard. Use Streamlit Community Cloud or Render (`render.yaml`). The Vercel entrypoint (`index.py`) is a landing page only; set `STREAMLIT_APP_URL` there if you want it to redirect to the real app.
+> **Hosting note:** The primary UI is the React desk served by FastAPI (`uvicorn api.main:app`). Locally: `cd frontend && npm install && npm run dev` (proxies `/api` to port 8000) plus `uvicorn api.main:app --reload --port 8000`. Production: `npm run build` then Render (`render.yaml`) serves `frontend/dist` from the same process. Streamlit (`streamlit run streamlit_app.py`) remains available as a secondary UI. Vercel’s `index.py` is a landing page only; set `SIGNALDESK_APP_URL` to redirect to the real app.
 
 ---
 

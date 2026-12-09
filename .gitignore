@@ -38,6 +38,10 @@ models/*.json
 # Local extraction leftovers
 docs/_prd_extract.txt
 
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
 # OS / editor
 .DS_Store
 Thumbs.db

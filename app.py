@@ -1,12 +1,11 @@
-"""Vercel-compatible ASGI export + Streamlit compatibility note.
+"""Vercel-compatible ASGI export.
 
-Vercel prefers `app.py` and requires a top-level `app` ASGI object.
-The interactive Signal Desk UI is Streamlit; run that with:
+Vercel prefers ``app.py`` and requires a top-level ``app`` ASGI object.
+The interactive Signal Desk UI is the React SPA served by FastAPI locally/Render:
 
-    streamlit run streamlit_app.py
+    uvicorn api.main:app --reload --port 8000
 
-Do not use `streamlit run app.py` for new setups — this module is the
-Vercel landing page, not the Streamlit dashboard.
+This module re-exports the Vercel landing page from ``index.py``, not the full desk.
 """
 
 from index import app

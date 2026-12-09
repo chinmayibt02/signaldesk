@@ -68,8 +68,10 @@ class Settings(BaseSettings):
     llm_model: str = ""
     groq_api_key: str = ""
     llm_timeout_seconds: float = 60
-    llm_max_retries: int = 2
+    llm_max_retries: int = 4
     llm_response_mode: Literal["auto", "json_schema", "json_object"] = "auto"
+    # Stay under Groq free-tier TPM (often 8k). Used to pace multi-agent research.
+    llm_tpm_limit: int = 4500
 
     def universe(self) -> list[str]:
         return [part.strip() for part in self.signal_desk_universe.split(",") if part.strip()]
