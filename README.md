@@ -439,7 +439,8 @@ The Streamlit application provides six main sections.
 ```text
 signal-desk/
 │
-├── app.py
+├── streamlit_app.py
+├── index.py
 │
 ├── config/
 │   └── settings.py
@@ -607,10 +608,12 @@ Historical data availability depends on the selected provider and its limitation
 ### Step 6: Run the application
 
 ```bash
-streamlit run app.py
+streamlit run streamlit_app.py
 ```
 
 Open the local Streamlit URL displayed in your terminal.
+
+> **Hosting note:** Signal Desk is a Streamlit app. Vercel’s Python runtime only supports ASGI/WSGI functions, so it cannot run the dashboard. Use Streamlit Community Cloud or Render (`render.yaml`). The Vercel entrypoint (`index.py`) is a landing page only; set `STREAMLIT_APP_URL` there if you want it to redirect to the real app.
 
 ---
 

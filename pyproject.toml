@@ -1,0 +1,8 @@
+[project]
+name = "signaldesk"
+version = "1.0.0"
+description = "Autonomous AI research desk for Indian equities"
+requires-python = ">=3.11"
+
+[tool.vercel]
+entrypoint = "index:app"

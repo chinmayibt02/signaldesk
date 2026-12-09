@@ -14,7 +14,7 @@ cp .env.example .env
 # Set GROQ_API_KEY and LLM_MODEL in .env (model must be available on your Groq account)
 python scripts/download_market_data.py
 python scripts/seed_demo_evidence.py
-streamlit run app.py
+streamlit run streamlit_app.py
 ```
 
 Open http://localhost:8501

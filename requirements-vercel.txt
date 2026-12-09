@@ -1,0 +1,3 @@
+# Minimal deps for the Vercel ASGI landing page in app.py.
+# The full Streamlit stack is not runnable on Vercel Functions.
+fastapi>=0.115,<1.0
