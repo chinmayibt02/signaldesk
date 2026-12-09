@@ -1,13 +1,14 @@
-"""Compatibility launcher for Streamlit.
+"""Vercel-compatible ASGI export + Streamlit compatibility note.
 
-Prefer:
+Vercel prefers `app.py` and requires a top-level `app` ASGI object.
+The interactive Signal Desk UI is Streamlit; run that with:
 
     streamlit run streamlit_app.py
 
-This file keeps older `streamlit run app.py` commands working.
-Vercel uses `index:app` (see pyproject.toml), not this launcher.
+Do not use `streamlit run app.py` for new setups — this module is the
+Vercel landing page, not the Streamlit dashboard.
 """
 
-from app.main import run
+from index import app
 
-run()
+__all__ = ["app"]
