@@ -103,11 +103,11 @@ def normalize_ohlcv_frame(
     dates, source_tz, tz_flags = session_dates(table.index, timezone_name)
     bars: list[PriceBar] = []
     for position, (_, row) in enumerate(table.iterrows()):
-        def cell(key: str) -> Decimal | None:
+        def cell(key: str, current_row=row) -> Decimal | None:
             column = columns.get(key)
             if column is None:
                 return None
-            return parse_decimal(row[column])
+            return parse_decimal(current_row[column])
 
         bars.append(
             PriceBar(

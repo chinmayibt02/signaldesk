@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.data.providers.base import PriceBar
 from src.evidence.citation_validator import CitationValidator
@@ -47,7 +47,7 @@ class ResearchOrchestrator:
             benchmark_bars,
             benchmark_ticker=self.benchmark_ticker,
         )
-        model = self.client._model() or None
+        model = self.client.model_name() or None
         run_id = self.store.start_run(company_id, [item.evidence_id for item in context.evidence], model)
         started = _now()
         fundamental = run_fundamental(self.client, context)
@@ -176,4 +176,4 @@ def _input(context: ResearchContext) -> str:
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)

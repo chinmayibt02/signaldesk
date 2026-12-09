@@ -10,6 +10,7 @@ from pathlib import Path
 from src.config.settings import Settings, load_settings
 from src.data.providers.base import PriceBar
 from src.data.storage.market_storage import MarketStorage
+from src.data.validation.market_validation import STALE_AFTER_DAYS
 from src.evidence.ledger import EvidenceLedger
 from src.evidence.retrieval import EvidenceRetriever
 from src.forecasting.dataset import build_dataset
@@ -17,32 +18,20 @@ from src.forecasting.models import fit_forecast
 from src.forecasting.schemas import Forecast
 from src.forecasting.store import ForecastStore
 from src.llm.client import GroqLLMClient
-from src.portfolio.engine import Account, Order, RiskLimits, new_account, submit_order
+from src.portfolio.engine import Order, RiskLimits, new_account, submit_order
 from src.portfolio.metrics import performance
+from src.portfolio.sectors import UNIVERSE_SECTORS, sector_for
 from src.portfolio.store import PortfolioStore
 from src.research.orchestrator import ResearchOrchestrator
-from src.research.schemas import ResearchReport
 from src.research.store import ResearchStore
+from src.services.results import (
+    EvidenceHit,
+    ForecastFitResult,
+    PlaceOrderResult,
+    PortfolioView,
+    ResearchResult,
+)
 from src.shock.lab import ScenarioResult, ShockLab
-
-# Static sector map for paper risk checks. Missing sector blocks buys.
-UNIVERSE_SECTORS = {
-    "RELIANCE.NS": "Energy",
-    "TCS.NS": "Information Technology",
-    "INFY.NS": "Information Technology",
-    "HDFCBANK.NS": "Financials",
-    "ICICIBANK.NS": "Financials",
-    "SBIN.NS": "Financials",
-    "ITC.NS": "Consumer Staples",
-    "LT.NS": "Industrials",
-    "BHARTIARTL.NS": "Communication Services",
-    "TATAMOTORS.NS": "Consumer Discretionary",
-    "SUNPHARMA.NS": "Health Care",
-    "AXISBANK.NS": "Financials",
-    "MARUTI.NS": "Consumer Discretionary",
-    "TATASTEEL.NS": "Materials",
-    "WIPRO.NS": "Information Technology",
-}
 
 
 class DeskService:
@@ -53,7 +42,7 @@ class DeskService:
         self._running = False
 
     @classmethod
-    def from_root(cls, root: Path) -> "DeskService":
+    def from_root(cls, root: Path) -> DeskService:
         return cls(load_settings(root), root)
 
     def model_label(self) -> str:
@@ -82,7 +71,7 @@ class DeskService:
         finally:
             connection.close()
         today = date.today()
-        output = []
+        output: list[dict[str, str]] = []
         for row in rows:
             session = date.fromisoformat(row["bar_date"])
             age = (today - session).days
@@ -92,13 +81,18 @@ class DeskService:
                     "close": row["close"] or "",
                     "volume": row["volume"] or "",
                     "session": row["bar_date"],
-                    "freshness": "stale" if age > 5 else row["freshness"],
+                    "freshness": "stale" if age > STALE_AFTER_DAYS else row["freshness"],
                     "age_days": str(age),
                 }
             )
         return output
 
-    def search_evidence(self, query: str, company_id: str | None, source_type: str | None) -> list[dict]:
+    def search_evidence(
+        self,
+        query: str,
+        company_id: str | None,
+        source_type: str | None,
+    ) -> list[EvidenceHit]:
         if not self._table("evidence"):
             return []
         ledger = EvidenceLedger(self.db_path)
@@ -124,9 +118,9 @@ class DeskService:
             for item, _score in ranked
         ]
 
-    def start_research(self, company_id: str) -> dict:
+    def start_research(self, company_id: str) -> ResearchResult:
         if self._running:
-            return {"status": "already_running", "report": None}
+            return {"status": "already_running", "report": None, "detail": ""}
         self._running = True
         try:
             if not self.settings.llm_configured():
@@ -136,7 +130,11 @@ class DeskService:
                     "detail": "Set GROQ_API_KEY and LLM_MODEL. No research text was generated.",
                 }
             if company_id not in self.settings.universe():
-                return {"status": "invalid_company", "report": None, "detail": "That ticker is not in the configured universe."}
+                return {
+                    "status": "invalid_company",
+                    "report": None,
+                    "detail": "That ticker is not in the configured universe.",
+                }
             ledger = EvidenceLedger(self.db_path)
             store = ResearchStore(self.db_path)
             bars = self._bars(company_id)
@@ -154,25 +152,9 @@ class DeskService:
     def latest_forecast(self, company_id: str) -> Forecast | None:
         if not self._table("forecasts"):
             return None
-        connection = sqlite3.connect(self.db_path)
-        connection.row_factory = sqlite3.Row
-        try:
-            row = connection.execute(
-                """
-                SELECT forecast_id FROM forecasts
-                WHERE company_id = ?
-                ORDER BY created_at DESC
-                LIMIT 1
-                """,
-                (company_id,),
-            ).fetchone()
-        finally:
-            connection.close()
-        if row is None:
-            return None
-        return ForecastStore(self.db_path, self.root / "data" / "models").get(row["forecast_id"])
+        return ForecastStore(self.db_path, self.root / "data" / "models").latest(company_id)
 
-    def fit_forecast(self, company_id: str) -> dict:
+    def fit_forecast(self, company_id: str) -> ForecastFitResult:
         bars = self._bars(company_id)
         benchmark = self._bars(self.settings.signal_desk_benchmark)
         dataset = build_dataset(
@@ -194,9 +176,9 @@ class DeskService:
         return {"status": "ok", "detail": "", "forecast": fitted.forecast}
 
     def sector_for(self, ticker: str) -> str | None:
-        return UNIVERSE_SECTORS.get(ticker)
+        return sector_for(ticker)
 
-    def portfolio_view(self) -> dict:
+    def portfolio_view(self) -> PortfolioView:
         limits = self._risk_limits()
         store = PortfolioStore(self.db_path)
         account = store.load("primary") or new_account(limits)
@@ -225,18 +207,21 @@ class DeskService:
         side: str,
         quantity: int,
         sector: str | None = None,
-    ) -> dict:
+    ) -> PlaceOrderResult:
         limits = self._risk_limits()
         store = PortfolioStore(self.db_path)
         account = store.load("primary") or new_account(limits)
         bar = self._latest_priced_bar(ticker)
         if bar is None or bar.close is None:
-            decision_payload = {
-                "accepted": False,
-                "reason": "price_unavailable",
-                "sector_check": "not_evaluated",
+            return {
+                "status": "rejected",
+                "decision": {
+                    "accepted": False,
+                    "reason": "price_unavailable",
+                    "sector_check": "not_evaluated",
+                },
+                "account": account,
             }
-            return {"status": "rejected", "decision": decision_payload, "account": account}
         price = bar.close
         price_date = bar.bar_date
         resolved_sector = (sector or "").strip() or self.sector_for(ticker)
@@ -254,7 +239,7 @@ class DeskService:
             marks=marks,
         )
         store.save("primary", account, order, decision)
-        return {
+        result: PlaceOrderResult = {
             "status": "accepted" if decision.accepted else "rejected",
             "decision": {
                 "accepted": decision.accepted,
@@ -269,6 +254,7 @@ class DeskService:
             },
             "account": account,
         }
+        return result
 
     def _risk_limits(self) -> RiskLimits:
         return RiskLimits(
@@ -321,9 +307,3 @@ class DeskService:
         finally:
             connection.close()
         return row is not None
-
-
-def report_view(report: ResearchReport | None) -> dict | None:
-    if report is None:
-        return None
-    return report.model_dump(mode="json")

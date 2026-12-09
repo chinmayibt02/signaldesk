@@ -6,8 +6,17 @@ import streamlit as st
 
 from app.views import evidence, forecast, market, portfolio, research, shock
 
+
 def run() -> None:
-    st.set_page_config(page_title="Signal Desk", layout="wide")
+    st.set_page_config(
+        page_title="Signal Desk",
+        layout="wide",
+        initial_sidebar_state="expanded",
+    )
+    st.sidebar.markdown(
+        "**Educational research prototype — not investment advice.** "
+        "Paper trades only. Forecasts are model probabilities, not guarantees."
+    )
     navigation = st.navigation(
         [
             st.Page(market, title="Market Overview", url_path="market"),

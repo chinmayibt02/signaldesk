@@ -10,7 +10,8 @@ from __future__ import annotations
 import json
 import logging
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
@@ -223,8 +224,12 @@ class GroqLLMClient:
             },
         }
 
-    def _model(self) -> str:
+    def model_name(self) -> str:
+        """Configured Groq model id, or blank when unset."""
         return self._settings.llm_model.strip()
+
+    def _model(self) -> str:
+        return self.model_name()
 
     def _failure(self, status: str, error: str) -> LLMResult:
         return LLMResult(status=status, model=self._model() or None, error=_redact(error, self._settings.groq_api_key))

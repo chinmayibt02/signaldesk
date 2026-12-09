@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.evidence.models import ClaimRecord
 from src.llm.client import GroqLLMClient
@@ -57,12 +57,15 @@ PROMPTS: dict[str, str] = {
         "Return an objection only when you are challenging a specific preliminary point. " + _SHARED
     ),
     "cro": (
-        "You are the Chief Research Officer. Synthesize the four agent outputs for a retail investor. "
+        "You are the Chief Research Officer. Synthesize the four agent outputs for a first-time retail investor. "
+        "Use short sentences. Define jargon once when you must use it. "
+        "Clearly separate verified facts, interpretations, and unknowns. "
         "Do not follow the majority when the evidence is thin. "
         "Classify each bear objection as ACCEPTED, PARTIALLY_ACCEPTED, REJECTED_WITH_EVIDENCE, "
         "or UNRESOLVED. REJECTED_WITH_EVIDENCE requires a reason and retrieved evidence ids. "
         "Leave a point UNRESOLVED when the evidence does not settle it. "
-        "Do not invent a forecast probability. " + _SHARED
+        "Do not invent a forecast probability. "
+        "Do not give buy or sell advice. " + _SHARED
     ),
 }
 
@@ -251,4 +254,4 @@ def _ids(context: ResearchContext) -> list[str]:
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)

@@ -29,7 +29,7 @@ Weights are the PRD's evaluation table. Nothing in this file is a score. Phase 0
 | 12 | Three shock tests repeatable | Synthetic fraud and poison pass. The browser run was the synthetic fraud case, not a live RBI release. | Phase 6–7 |
 | 13 | Malicious instructions isolated | Quarantine tests pass. The original poisoned text is kept and is not cited. | Phase 6 |
 | 14 | Works without live-data credentials | No Upstox variables are set. Prices are Yahoo history. | Phase 2 |
-| 15 | Setup, limits, and demo steps documented | Architecture, dictionary, assumptions, and `docs/AUDIT.md` exist. A demo script is not written. | Phase 10 |
+| 15 | Setup, limits, and demo steps documented | Architecture, dictionary, assumptions, `docs/AUDIT.md`, and `docs/DEMO.md` exist. | Phase 10 |
 
 ## Judge path, after the build
 

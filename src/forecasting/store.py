@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from pathlib import Path
 
 import joblib
@@ -129,6 +129,24 @@ class ForecastStore:
             row = connection.execute("SELECT * FROM forecasts WHERE forecast_id = ?", (forecast_id,)).fetchone()
         if row is None:
             return None
+        return self._forecast_from_row(row)
+
+    def latest(self, company_id: str) -> Forecast | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT * FROM forecasts
+                WHERE company_id = ?
+                ORDER BY created_at DESC
+                LIMIT 1
+                """,
+                (company_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return self._forecast_from_row(row)
+
+    def _forecast_from_row(self, row: sqlite3.Row) -> Forecast:
         return Forecast(
             forecast_id=row["forecast_id"],
             company_id=row["company_id"],
