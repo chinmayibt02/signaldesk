@@ -194,7 +194,7 @@ flowchart TD
 | Programming language | Python |
 | LLM provider | Groq |
 | LLM integration | Official Groq Python SDK |
-| Agent orchestration | LangGraph |
+| Agent orchestration | Fixed Python research orchestrator |
 | Data manipulation | Pandas, NumPy |
 | Machine learning | Scikit-learn |
 | Market data | yfinance |

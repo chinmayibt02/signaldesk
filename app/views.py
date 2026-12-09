@@ -137,6 +137,8 @@ def forecast() -> None:
     result = st.session_state.get("forecast_result")
     if result and result.get("status") == "insufficient":
         st.warning(result["detail"])
+    if result and result.get("status") == "ok" and result.get("forecast") is not None:
+        current = result["forecast"]
     forecast = current
     if forecast is None:
         st.info("No stored forecast for this company.")
@@ -153,17 +155,60 @@ def forecast() -> None:
             "data_quality": forecast.data_quality_status,
         }
     )
-    st.write(forecast.validation_metrics)
+    metrics = {key: value for key, value in forecast.validation_metrics.items() if key != "calibration_bins"}
+    st.write(metrics)
     brier = forecast.validation_metrics.get("test_brier")
     if isinstance(brier, float):
         st.caption(f"Test Brier score: {brier:.6f}")
+    logloss = forecast.validation_metrics.get("test_log_loss")
+    if isinstance(logloss, float):
+        st.caption(f"Test log loss: {logloss:.6f}")
+    bins = forecast.validation_metrics.get("calibration_bins")
+    if isinstance(bins, list) and bins:
+        import plotly.graph_objects as go
+
+        predicted = [float(item["mean_predicted"]) for item in bins]
+        observed = [float(item["observed_rate"]) for item in bins]
+        counts = [int(item["count"]) for item in bins]
+        figure = go.Figure()
+        figure.add_trace(
+            go.Scatter(
+                x=predicted,
+                y=observed,
+                mode="lines+markers",
+                name="Reliability",
+                text=[f"n={count}" for count in counts],
+                hovertemplate="predicted=%{x:.3f}<br>observed=%{y:.3f}<br>%{text}<extra></extra>",
+            )
+        )
+        figure.add_trace(
+            go.Scatter(
+                x=[0, 1],
+                y=[0, 1],
+                mode="lines",
+                name="Perfect calibration",
+                line={"dash": "dash"},
+            )
+        )
+        figure.update_layout(
+            title="Calibration on chronological test fold",
+            xaxis_title="Mean predicted probability",
+            yaxis_title="Observed outperform rate",
+            yaxis={"range": [0, 1]},
+            xaxis={"range": [0, 1]},
+            height=420,
+        )
+        st.plotly_chart(figure, width="stretch")
+    else:
+        st.caption("No calibration bins were stored for this forecast.")
 
 
 def portfolio() -> None:
     _sidebar()
     st.title("Paper Portfolio")
     st.caption("No broker connection. Orders are not sent anywhere.")
-    view = _service().portfolio_view()
+    service = _service()
+    view = service.portfolio_view()
     stats = view["stats"]
     st.metric("Portfolio value", f"{stats['portfolio_value']:,.2f}")
     st.write(
@@ -174,20 +219,55 @@ def portfolio() -> None:
             "sharpe_ratio": stats["sharpe_ratio"],
             "max_drawdown": stats["max_drawdown"],
             "risk_free_rate_annual": stats["risk_free_rate_annual"],
+            "sector_allocation": stats.get("sector_allocation", {}),
         }
     )
     st.caption(str(stats["risk_free_rate_note"]))
+
+    st.subheader("Place paper order")
+    tickers = service.settings.universe()
+    ticker = st.selectbox("Ticker", tickers, key="paper_ticker")
+    side = st.selectbox("Side", ["buy", "sell"], key="paper_side")
+    quantity = st.number_input("Quantity", min_value=1, value=1, step=1, key="paper_qty")
+    default_sector = service.sector_for(ticker) or ""
+    sector = st.text_input("Sector", value=default_sector, key="paper_sector")
+    if st.button("Submit paper order"):
+        outcome = service.place_order(ticker=ticker, side=side, quantity=int(quantity), sector=sector or None)
+        st.session_state["paper_order_result"] = outcome
+        view = service.portfolio_view()
+        stats = view["stats"]
+    result = st.session_state.get("paper_order_result")
+    if result:
+        decision = result["decision"]
+        if decision["accepted"]:
+            st.success(f"Accepted: {result.get('order')}")
+        else:
+            st.error(
+                f"Rejected: {decision['reason']} (sector_check={decision['sector_check']})"
+            )
+
     holdings = view["account"].holdings
     if not holdings:
         st.info("No paper holdings. The cash balance is the configured starting capital.")
-        return
-    st.dataframe(
-        [
-            {"ticker": item.ticker, "quantity": item.quantity, "average_price": format(item.average_price, "f"), "sector": item.sector or ""}
-            for item in holdings.values()
-        ],
-        width="stretch",
-    )
+    else:
+        st.dataframe(
+            [
+                {
+                    "ticker": item.ticker,
+                    "quantity": item.quantity,
+                    "average_price": format(item.average_price, "f"),
+                    "sector": item.sector or "",
+                }
+                for item in holdings.values()
+            ],
+            width="stretch",
+        )
+    if view["transactions"]:
+        st.subheader("Recent transactions")
+        st.dataframe(view["transactions"], width="stretch")
+    if view["rejections"]:
+        st.subheader("Recent rejections")
+        st.dataframe(view["rejections"], width="stretch")
 
 
 def shock() -> None:

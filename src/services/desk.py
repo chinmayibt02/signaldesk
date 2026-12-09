@@ -17,13 +17,32 @@ from src.forecasting.models import fit_forecast
 from src.forecasting.schemas import Forecast
 from src.forecasting.store import ForecastStore
 from src.llm.client import GroqLLMClient
-from src.portfolio.engine import Account, RiskLimits, new_account
+from src.portfolio.engine import Account, Order, RiskLimits, new_account, submit_order
 from src.portfolio.metrics import performance
 from src.portfolio.store import PortfolioStore
 from src.research.orchestrator import ResearchOrchestrator
 from src.research.schemas import ResearchReport
 from src.research.store import ResearchStore
 from src.shock.lab import ScenarioResult, ShockLab
+
+# Static sector map for paper risk checks. Missing sector blocks buys.
+UNIVERSE_SECTORS = {
+    "RELIANCE.NS": "Energy",
+    "TCS.NS": "Information Technology",
+    "INFY.NS": "Information Technology",
+    "HDFCBANK.NS": "Financials",
+    "ICICIBANK.NS": "Financials",
+    "SBIN.NS": "Financials",
+    "ITC.NS": "Consumer Staples",
+    "LT.NS": "Industrials",
+    "BHARTIARTL.NS": "Communication Services",
+    "TATAMOTORS.NS": "Consumer Discretionary",
+    "SUNPHARMA.NS": "Health Care",
+    "AXISBANK.NS": "Financials",
+    "MARUTI.NS": "Consumer Discretionary",
+    "TATASTEEL.NS": "Materials",
+    "WIPRO.NS": "Information Technology",
+}
 
 
 class DeskService:
@@ -54,6 +73,7 @@ class DeskService:
                 INNER JOIN (
                     SELECT ticker, MAX(bar_date) AS bar_date
                     FROM price_bars
+                    WHERE close IS NOT NULL AND TRIM(close) != ''
                     GROUP BY ticker
                 ) latest ON latest.ticker = p.ticker AND latest.bar_date = p.bar_date
                 ORDER BY p.ticker
@@ -173,15 +193,11 @@ class DeskService:
         ForecastStore(self.db_path, self.root / "data" / "models").save(fitted)
         return {"status": "ok", "detail": "", "forecast": fitted.forecast}
 
+    def sector_for(self, ticker: str) -> str | None:
+        return UNIVERSE_SECTORS.get(ticker)
+
     def portfolio_view(self) -> dict:
-        limits = RiskLimits(
-            initial_capital=Decimal(str(self.settings.paper_starting_capital)),
-            max_position=Decimal(str(self.settings.paper_max_position)),
-            max_sector=Decimal(str(self.settings.paper_max_sector)),
-            min_cash=Decimal(str(self.settings.paper_min_cash)),
-            max_drawdown=Decimal(str(self.settings.paper_max_drawdown)),
-            risk_free_rate=self.settings.signal_desk_risk_free_rate,
-        )
+        limits = self._risk_limits()
         store = PortfolioStore(self.db_path)
         account = store.load("primary") or new_account(limits)
         prices = self._latest_prices(list(account.holdings))
@@ -193,7 +209,76 @@ class DeskService:
             initial_capital=limits.initial_capital,
             risk_free_rate=limits.risk_free_rate,
         )
-        return {"account": account, "stats": stats, "prices": {key: format(value, "f") for key, value in prices.items()}}
+        return {
+            "account": account,
+            "stats": stats,
+            "prices": {key: format(value, "f") for key, value in prices.items()},
+            "transactions": store.recent_transactions("primary"),
+            "rejections": store.recent_rejections("primary"),
+            "sectors": dict(UNIVERSE_SECTORS),
+        }
+
+    def place_order(
+        self,
+        *,
+        ticker: str,
+        side: str,
+        quantity: int,
+        sector: str | None = None,
+    ) -> dict:
+        limits = self._risk_limits()
+        store = PortfolioStore(self.db_path)
+        account = store.load("primary") or new_account(limits)
+        bar = self._latest_priced_bar(ticker)
+        if bar is None or bar.close is None:
+            decision_payload = {
+                "accepted": False,
+                "reason": "price_unavailable",
+                "sector_check": "not_evaluated",
+            }
+            return {"status": "rejected", "decision": decision_payload, "account": account}
+        price = bar.close
+        price_date = bar.bar_date
+        resolved_sector = (sector or "").strip() or self.sector_for(ticker)
+        order = Order(ticker=ticker, side=side.lower(), quantity=int(quantity), price=price)
+        marks = self._latest_prices(list(account.holdings) + [ticker])
+        decision = submit_order(
+            account,
+            order,
+            price=price,
+            price_date=price_date,
+            as_of=date.today(),
+            sector=resolved_sector,
+            universe=set(self.settings.universe()),
+            limits=limits,
+            marks=marks,
+        )
+        store.save("primary", account, order, decision)
+        return {
+            "status": "accepted" if decision.accepted else "rejected",
+            "decision": {
+                "accepted": decision.accepted,
+                "reason": decision.reason,
+                "sector_check": decision.sector_check,
+            },
+            "order": {
+                "ticker": order.ticker,
+                "side": order.side,
+                "quantity": order.quantity,
+                "price": format(order.price, "f"),
+            },
+            "account": account,
+        }
+
+    def _risk_limits(self) -> RiskLimits:
+        return RiskLimits(
+            initial_capital=Decimal(str(self.settings.paper_starting_capital)),
+            max_position=Decimal(str(self.settings.paper_max_position)),
+            max_sector=Decimal(str(self.settings.paper_max_sector)),
+            min_cash=Decimal(str(self.settings.paper_min_cash)),
+            max_drawdown=Decimal(str(self.settings.paper_max_drawdown)),
+            risk_free_rate=self.settings.signal_desk_risk_free_rate,
+        )
 
     def run_shock(self, name: str, company_id: str) -> ScenarioResult:
         lab = ShockLab(GroqLLMClient(self.settings), self.root / "data" / "shock")
@@ -213,10 +298,16 @@ class DeskService:
     def _latest_prices(self, tickers: list[str]) -> dict[str, Decimal]:
         prices: dict[str, Decimal] = {}
         for ticker in tickers:
-            bars = self._bars(ticker)
-            if bars and bars[-1].close is not None:
-                prices[ticker] = bars[-1].close
+            bar = self._latest_priced_bar(ticker)
+            if bar is not None and bar.close is not None:
+                prices[ticker] = bar.close
         return prices
+
+    def _latest_priced_bar(self, ticker: str) -> PriceBar | None:
+        for bar in reversed(self._bars(ticker)):
+            if bar.close is not None and bar.close > 0:
+                return bar
+        return None
 
     def _table(self, name: str) -> bool:
         if not self.db_path.is_file():

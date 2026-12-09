@@ -3,7 +3,7 @@
     {
       "dataset_id": "market.daily_bars",
       "date_max": "2026-12-09",
-      "date_min": "2021-12-10",
+      "date_min": "2021-12-13",
       "fields": [
         "bar_date",
         "ticker",
@@ -31,10 +31,10 @@
       "path": "data/processed/market/daily_bars.csv",
       "provider": "yahoo_finance",
       "raw_path": "data/raw/market/",
-      "requested_end": "2026-12-09",
-      "requested_start": "2021-12-10",
-      "retrieved_at": "2026-12-09T14:49:44.773629+00:00",
-      "row_count": 18524,
+      "requested_end": "2026-12-10",
+      "requested_start": "2021-12-11",
+      "retrieved_at": "2026-12-09T18:32:56.895749+00:00",
+      "row_count": 18509,
       "source": "Yahoo Finance via yfinance",
       "sqlite_table": "price_bars",
       "status": "partial",
@@ -63,15 +63,17 @@
         "WIPRO.NS"
       ],
       "validation_issue_counts": {
+        "missing_ohlcv": 15,
         "missing_session": 1,
+        "null_adj_close": 15,
         "zero_volume": 27
       },
-      "validation_report": "D:\\promptwar\\data\\metadata\\market_validation_report.json"
+      "validation_report": "/Users/btchinmayi/Projects/signaldesk-main/data/metadata/market_validation_report.json"
     },
     {
       "dataset_id": "market.benchmark",
       "date_max": "2026-12-09",
-      "date_min": "2021-12-10",
+      "date_min": "2021-12-13",
       "error": null,
       "fields": [
         "bar_date",
@@ -96,8 +98,8 @@
       ],
       "path": "data/processed/market/daily_bars.csv",
       "provider": "yahoo_finance",
-      "retrieved_at": "2026-12-09T14:49:44.774855+00:00",
-      "row_count": 1234,
+      "retrieved_at": "2026-12-09T18:32:56.898020+00:00",
+      "row_count": 1233,
       "source": "Yahoo Finance via yfinance",
       "status": "ok",
       "ticker": "^NSEI"
@@ -107,7 +109,7 @@
       "benchmark_used": true,
       "dataset_id": "market.features",
       "date_max": "2026-12-09",
-      "date_min": "2021-12-10",
+      "date_min": "2021-12-13",
       "fields": [
         "ticker",
         "bar_date",
@@ -132,8 +134,8 @@
       ],
       "path": "data/processed/features/market_features.csv",
       "provider": "signal_desk",
-      "retrieved_at": "2026-12-09T14:50:45.706468+00:00",
-      "row_count": 17290,
+      "retrieved_at": "2026-12-09T18:33:11.482134+00:00",
+      "row_count": 17276,
       "source": "Derived from market.daily_bars",
       "status": "ok"
     },
@@ -159,6 +161,6 @@
       "status": "unavailable"
     }
   ],
-  "generated_at": "2026-12-09T14:49:44.773629+00:00",
-  "run_id": "b295129c-86d1-4099-8479-a49ac7458fc3"
+  "generated_at": "2026-12-09T18:32:56.895749+00:00",
+  "run_id": "269ed974-467b-4a86-be03-58cc0f1900dc"
 }

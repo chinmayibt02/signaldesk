@@ -19,7 +19,7 @@ class Forecast(BaseModel):
     model_version: str
     calibration_method: str
     training_window: str
-    validation_metrics: dict[str, float | str] = Field(default_factory=dict)
+    validation_metrics: dict[str, object] = Field(default_factory=dict)
     data_quality_status: str
     created_at: datetime
 

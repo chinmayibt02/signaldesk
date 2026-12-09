@@ -127,6 +127,10 @@ def test_model_probability_is_reproducible_and_persisted(tmp_path):
     assert first.forecast.model_name
     assert "test_brier" in first.forecast.validation_metrics
     assert first.forecast.validation_metrics["gradient_boosting"] == "skipped"
+    bins = first.forecast.validation_metrics["calibration_bins"]
+    assert isinstance(bins, list)
+    assert bins
+    assert {"mean_predicted", "observed_rate", "count"} <= set(bins[0])
     store = ForecastStore(tmp_path / "forecast.sqlite", tmp_path / "models")
     saved = store.save(first)
     loaded = store.load_estimator(saved.model_version)

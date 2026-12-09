@@ -105,7 +105,7 @@ def fit_forecast(
     test_x, test_y = _matrix(split.test)
     test_probability = _proba(best_estimator, test_x)
     baseline_probability = _proba(logistic, test_x)
-    metrics: dict[str, float | str] = {
+    metrics: dict[str, object] = {
         "selection_brier": selection_brier,
         "test_brier": brier_score(test_y, test_probability),
         "baseline_logistic_test_brier": brier_score(test_y, baseline_probability),
@@ -114,6 +114,7 @@ def fit_forecast(
         "train_rows": float(len(split.train)),
         "validation_rows": float(len(split.validation)),
         "test_rows": float(len(split.test)),
+        "calibration_bins": _reliability_bins(test_y, test_probability),
     }
     if len(set(test_y)) == 2:
         metrics["test_roc_auc"] = float(roc_auc_score(test_y, test_probability))
@@ -212,5 +213,40 @@ def _proba(estimator, matrix: np.ndarray) -> list[float]:
 
 def _brier(estimator, matrix: np.ndarray, labels: list[int]) -> float:
     return brier_score(labels, _proba(estimator, matrix))
+
+
+def _reliability_bins(
+    labels: list[int],
+    probabilities: list[float],
+    *,
+    n_bins: int = 10,
+) -> list[dict[str, float]]:
+    """Mean predicted probability vs observed rate on the chronological test fold."""
+    if not labels or len(labels) != len(probabilities):
+        return []
+    edges = np.linspace(0.0, 1.0, n_bins + 1)
+    bins: list[dict[str, float]] = []
+    for index in range(n_bins):
+        low = float(edges[index])
+        high = float(edges[index + 1])
+        selected = [
+            (label, probability)
+            for label, probability in zip(labels, probabilities, strict=True)
+            if (probability >= low and probability < high) or (index == n_bins - 1 and probability == 1.0)
+        ]
+        if not selected:
+            continue
+        mean_probability = sum(probability for _label, probability in selected) / len(selected)
+        observed_rate = sum(label for label, _probability in selected) / len(selected)
+        bins.append(
+            {
+                "bin_left": low,
+                "bin_right": high,
+                "mean_predicted": float(mean_probability),
+                "observed_rate": float(observed_rate),
+                "count": float(len(selected)),
+            }
+        )
+    return bins
 
 

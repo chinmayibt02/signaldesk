@@ -104,6 +104,52 @@ class PortfolioStore:
             peak_value=Decimal(str(payload["peak_value"])),
         )
 
+    def recent_transactions(self, account_id: str, *, limit: int = 20) -> list[dict[str, str]]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT ticker, side, quantity, price, accepted, reason, created_at
+                FROM paper_transactions
+                WHERE account_id = ?
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (account_id, limit),
+            ).fetchall()
+        return [
+            {
+                "ticker": row["ticker"],
+                "side": row["side"],
+                "quantity": str(row["quantity"]),
+                "price": row["price"],
+                "accepted": "yes" if row["accepted"] else "no",
+                "reason": row["reason"],
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+
+    def recent_rejections(self, account_id: str, *, limit: int = 20) -> list[dict[str, str]]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT reason, sector_check, created_at
+                FROM paper_rejections
+                WHERE account_id = ?
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (account_id, limit),
+            ).fetchall()
+        return [
+            {
+                "reason": row["reason"],
+                "sector_check": row["sector_check"],
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.db_path)
         connection.row_factory = sqlite3.Row
