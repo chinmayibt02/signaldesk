@@ -1,0 +1,7 @@
+{
+  "label": "synthetic_test_fixture",
+  "not_a_filing": true,
+  "not_news": true,
+  "use": "unit_tests_only",
+  "note": "PDF, HTML, and RSS samples are built in the test process. They are not company filings, news, or market data, and the ingestion command does not read this directory."
+}

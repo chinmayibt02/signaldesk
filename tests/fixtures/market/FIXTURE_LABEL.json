@@ -1,0 +1,6 @@
+{
+  "label": "synthetic_test_fixture",
+  "not_market_data": true,
+  "use": "unit_tests_only",
+  "note": "Numbers in the unit tests are constructed fixtures. The downloader never reads this directory."
+}

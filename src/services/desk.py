@@ -1,0 +1,238 @@
+"""Read and run the backend. Pages do not calculate or call Groq themselves."""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+from src.config.settings import Settings, load_settings
+from src.data.providers.base import PriceBar
+from src.data.storage.market_storage import MarketStorage
+from src.evidence.ledger import EvidenceLedger
+from src.evidence.retrieval import EvidenceRetriever
+from src.forecasting.dataset import build_dataset
+from src.forecasting.models import fit_forecast
+from src.forecasting.schemas import Forecast
+from src.forecasting.store import ForecastStore
+from src.llm.client import GroqLLMClient
+from src.portfolio.engine import Account, RiskLimits, new_account
+from src.portfolio.metrics import performance
+from src.portfolio.store import PortfolioStore
+from src.research.orchestrator import ResearchOrchestrator
+from src.research.schemas import ResearchReport
+from src.research.store import ResearchStore
+from src.shock.lab import ScenarioResult, ShockLab
+
+
+class DeskService:
+    def __init__(self, settings: Settings, root: Path) -> None:
+        self.settings = settings
+        self.root = root
+        self.db_path = settings.signal_desk_db_path
+        self._running = False
+
+    @classmethod
+    def from_root(cls, root: Path) -> "DeskService":
+        return cls(load_settings(root), root)
+
+    def model_label(self) -> str:
+        model = self.settings.llm_model.strip()
+        return model or "not configured"
+
+    def market_rows(self) -> list[dict[str, str]]:
+        if not self._table("price_bars"):
+            return []
+        connection = sqlite3.connect(self.db_path)
+        connection.row_factory = sqlite3.Row
+        try:
+            rows = connection.execute(
+                """
+                SELECT p.ticker, p.bar_date, p.close, p.volume, p.freshness
+                FROM price_bars p
+                INNER JOIN (
+                    SELECT ticker, MAX(bar_date) AS bar_date
+                    FROM price_bars
+                    GROUP BY ticker
+                ) latest ON latest.ticker = p.ticker AND latest.bar_date = p.bar_date
+                ORDER BY p.ticker
+                """
+            ).fetchall()
+        finally:
+            connection.close()
+        today = date.today()
+        output = []
+        for row in rows:
+            session = date.fromisoformat(row["bar_date"])
+            age = (today - session).days
+            output.append(
+                {
+                    "ticker": row["ticker"],
+                    "close": row["close"] or "",
+                    "volume": row["volume"] or "",
+                    "session": row["bar_date"],
+                    "freshness": "stale" if age > 5 else row["freshness"],
+                    "age_days": str(age),
+                }
+            )
+        return output
+
+    def search_evidence(self, query: str, company_id: str | None, source_type: str | None) -> list[dict]:
+        if not self._table("evidence"):
+            return []
+        ledger = EvidenceLedger(self.db_path)
+        source_types = [source_type] if source_type else None
+        ranked = EvidenceRetriever(ledger).search(
+            query or company_id or "revenue",
+            company_id=company_id or None,
+            source_types=source_types,
+            limit=20,
+        )
+        return [
+            {
+                "evidence_id": item.evidence_id,
+                "company_id": item.company_id,
+                "source_type": item.source_type,
+                "source_title": item.source_title or "",
+                "source_url": item.source_url or "",
+                "publication_date": item.publication_date.isoformat() if item.publication_date else "",
+                "page_number": "" if item.page_number is None else str(item.page_number),
+                "section": item.section or "",
+                "text": item.text,
+            }
+            for item, _score in ranked
+        ]
+
+    def start_research(self, company_id: str) -> dict:
+        if self._running:
+            return {"status": "already_running", "report": None}
+        self._running = True
+        try:
+            if not self.settings.llm_configured():
+                return {
+                    "status": "not_configured",
+                    "report": None,
+                    "detail": "Set GROQ_API_KEY and LLM_MODEL. No research text was generated.",
+                }
+            if company_id not in self.settings.universe():
+                return {"status": "invalid_company", "report": None, "detail": "That ticker is not in the configured universe."}
+            ledger = EvidenceLedger(self.db_path)
+            store = ResearchStore(self.db_path)
+            bars = self._bars(company_id)
+            benchmark = self._bars(self.settings.signal_desk_benchmark)
+            report = ResearchOrchestrator(
+                ledger,
+                GroqLLMClient(self.settings),
+                store,
+                benchmark_ticker=self.settings.signal_desk_benchmark,
+            ).run(company_id, bars=bars, benchmark_bars=benchmark)
+            return {"status": report.status, "report": report, "detail": ""}
+        finally:
+            self._running = False
+
+    def latest_forecast(self, company_id: str) -> Forecast | None:
+        if not self._table("forecasts"):
+            return None
+        connection = sqlite3.connect(self.db_path)
+        connection.row_factory = sqlite3.Row
+        try:
+            row = connection.execute(
+                """
+                SELECT forecast_id FROM forecasts
+                WHERE company_id = ?
+                ORDER BY created_at DESC
+                LIMIT 1
+                """,
+                (company_id,),
+            ).fetchone()
+        finally:
+            connection.close()
+        if row is None:
+            return None
+        return ForecastStore(self.db_path, self.root / "data" / "models").get(row["forecast_id"])
+
+    def fit_forecast(self, company_id: str) -> dict:
+        bars = self._bars(company_id)
+        benchmark = self._bars(self.settings.signal_desk_benchmark)
+        dataset = build_dataset(
+            bars,
+            benchmark,
+            company_id,
+            horizon=self.settings.forecast_horizon_sessions,
+        )
+        fitted = fit_forecast(
+            dataset,
+            benchmark=self.settings.signal_desk_benchmark,
+            horizon=self.settings.forecast_horizon_sessions,
+            min_train=self.settings.forecast_min_train_sessions,
+            seed=self.settings.forecast_random_seed,
+        )
+        if fitted.status != "ok" or fitted.forecast is None:
+            return {"status": "insufficient", "detail": fitted.reason, "forecast": None}
+        ForecastStore(self.db_path, self.root / "data" / "models").save(fitted)
+        return {"status": "ok", "detail": "", "forecast": fitted.forecast}
+
+    def portfolio_view(self) -> dict:
+        limits = RiskLimits(
+            initial_capital=Decimal(str(self.settings.paper_starting_capital)),
+            max_position=Decimal(str(self.settings.paper_max_position)),
+            max_sector=Decimal(str(self.settings.paper_max_sector)),
+            min_cash=Decimal(str(self.settings.paper_min_cash)),
+            max_drawdown=Decimal(str(self.settings.paper_max_drawdown)),
+            risk_free_rate=self.settings.signal_desk_risk_free_rate,
+        )
+        store = PortfolioStore(self.db_path)
+        account = store.load("primary") or new_account(limits)
+        prices = self._latest_prices(list(account.holdings))
+        stats = performance(
+            account,
+            prices,
+            [],
+            None,
+            initial_capital=limits.initial_capital,
+            risk_free_rate=limits.risk_free_rate,
+        )
+        return {"account": account, "stats": stats, "prices": {key: format(value, "f") for key, value in prices.items()}}
+
+    def run_shock(self, name: str, company_id: str) -> ScenarioResult:
+        lab = ShockLab(GroqLLMClient(self.settings), self.root / "data" / "shock")
+        bars = self._bars(company_id)
+        benchmark = self._bars(self.settings.signal_desk_benchmark)
+        if name == "rbi":
+            return lab.run_rbi(company_id, bars=bars, benchmark_bars=benchmark)
+        if name == "fraud":
+            return lab.run_fraud(company_id, bars=bars)
+        return lab.run_poison(company_id, bars=bars)
+
+    def _bars(self, ticker: str) -> list[PriceBar]:
+        if not self._table("price_bars"):
+            return []
+        return MarketStorage(self.root / "data", self.db_path).load_bars(ticker)
+
+    def _latest_prices(self, tickers: list[str]) -> dict[str, Decimal]:
+        prices: dict[str, Decimal] = {}
+        for ticker in tickers:
+            bars = self._bars(ticker)
+            if bars and bars[-1].close is not None:
+                prices[ticker] = bars[-1].close
+        return prices
+
+    def _table(self, name: str) -> bool:
+        if not self.db_path.is_file():
+            return False
+        connection = sqlite3.connect(self.db_path)
+        try:
+            row = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                (name,),
+            ).fetchone()
+        finally:
+            connection.close()
+        return row is not None
+
+
+def report_view(report: ResearchReport | None) -> dict | None:
+    if report is None:
+        return None
+    return report.model_dump(mode="json")

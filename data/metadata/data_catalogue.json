@@ -1,0 +1,164 @@
+{
+  "datasets": [
+    {
+      "dataset_id": "market.daily_bars",
+      "date_max": "2026-12-09",
+      "date_min": "2021-12-10",
+      "fields": [
+        "bar_date",
+        "ticker",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj_close",
+        "volume",
+        "provider",
+        "retrieved_at",
+        "freshness",
+        "adjustment_method",
+        "source_timezone",
+        "quality_flags"
+      ],
+      "freshness": "historical",
+      "limitations": [
+        "Yahoo Finance daily bars are historical. They are not an exchange live feed.",
+        "Returns use adjusted close where it is present. Null adjusted closes are not filled.",
+        "The Nifty series, when retrieved from Yahoo as ^NSEI, is the price index, not the official total-return index.",
+        "Some equity sessions have volume 0. Those rows are stored and flagged. Index volume is not treated as share volume.",
+        "At least one session is missing from an equity or from the benchmark. No bar was inserted to fill it."
+      ],
+      "path": "data/processed/market/daily_bars.csv",
+      "provider": "yahoo_finance",
+      "raw_path": "data/raw/market/",
+      "requested_end": "2026-12-09",
+      "requested_start": "2021-12-10",
+      "retrieved_at": "2026-12-09T14:49:44.773629+00:00",
+      "row_count": 18524,
+      "source": "Yahoo Finance via yfinance",
+      "sqlite_table": "price_bars",
+      "status": "partial",
+      "tickers_failed": [
+        {
+          "error": "symbol_unavailable",
+          "status": "unavailable",
+          "ticker": "TATAMOTORS.NS"
+        }
+      ],
+      "tickers_succeeded": [
+        "^NSEI",
+        "RELIANCE.NS",
+        "TCS.NS",
+        "INFY.NS",
+        "HDFCBANK.NS",
+        "ICICIBANK.NS",
+        "SBIN.NS",
+        "ITC.NS",
+        "LT.NS",
+        "BHARTIARTL.NS",
+        "SUNPHARMA.NS",
+        "AXISBANK.NS",
+        "MARUTI.NS",
+        "TATASTEEL.NS",
+        "WIPRO.NS"
+      ],
+      "validation_issue_counts": {
+        "missing_session": 1,
+        "zero_volume": 27
+      },
+      "validation_report": "D:\\promptwar\\data\\metadata\\market_validation_report.json"
+    },
+    {
+      "dataset_id": "market.benchmark",
+      "date_max": "2026-12-09",
+      "date_min": "2021-12-10",
+      "error": null,
+      "fields": [
+        "bar_date",
+        "ticker",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj_close",
+        "volume",
+        "provider",
+        "retrieved_at",
+        "freshness",
+        "adjustment_method",
+        "source_timezone",
+        "quality_flags"
+      ],
+      "limitations": [
+        "Retrieved separately from the equity watchlist.",
+        "Used as the missing-session calendar and the relative-return benchmark only after a successful retrieval.",
+        "^NSEI on Yahoo is the Nifty 50 price index, not the total-return index."
+      ],
+      "path": "data/processed/market/daily_bars.csv",
+      "provider": "yahoo_finance",
+      "retrieved_at": "2026-12-09T14:49:44.774855+00:00",
+      "row_count": 1234,
+      "source": "Yahoo Finance via yfinance",
+      "status": "ok",
+      "ticker": "^NSEI"
+    },
+    {
+      "benchmark_ticker": "^NSEI",
+      "benchmark_used": true,
+      "dataset_id": "market.features",
+      "date_max": "2026-12-09",
+      "date_min": "2021-12-10",
+      "fields": [
+        "ticker",
+        "bar_date",
+        "adj_close",
+        "ret_5",
+        "ret_10",
+        "ret_20",
+        "ret_60",
+        "vol_20",
+        "vol_60",
+        "sma_20",
+        "sma_60",
+        "price_over_sma_20",
+        "price_over_sma_60",
+        "volume_change_20",
+        "rel_ret_20",
+        "benchmark_ticker"
+      ],
+      "limitations": [
+        "Returns use adjusted close where it is present. Null adjusted closes are not filled.",
+        "The Nifty series, when retrieved from Yahoo as ^NSEI, is the price index, not the official total-return index."
+      ],
+      "path": "data/processed/features/market_features.csv",
+      "provider": "signal_desk",
+      "retrieved_at": "2026-12-09T14:50:45.706468+00:00",
+      "row_count": 17290,
+      "source": "Derived from market.daily_bars",
+      "status": "ok"
+    },
+    {
+      "dataset_id": "market.upstox_quotes",
+      "fields": [
+        "instrument_key",
+        "price",
+        "quote_time",
+        "retrieved_at",
+        "freshness"
+      ],
+      "limitations": [
+        "Not part of the historical download.",
+        "Requires UPSTOX_ACCESS_TOKEN. Yahoo tickers are not Upstox instrument keys.",
+        "The v3 stream payload is Protobuf and is not decoded into prices."
+      ],
+      "path": null,
+      "provider": "upstox",
+      "retrieved_at": null,
+      "row_count": 0,
+      "source": "Upstox Developer API v2 quotes and v3 websocket",
+      "status": "unavailable"
+    }
+  ],
+  "generated_at": "2026-12-09T14:49:44.773629+00:00",
+  "run_id": "b295129c-86d1-4099-8479-a49ac7458fc3"
+}

@@ -1,0 +1,47 @@
+# Secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*credentials*
+*secret*
+
+# Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Generated data and models (created by ingestion, never committed as stand-ins)
+data/raw/
+data/processed/
+data/database/
+data/models/
+data/shock/
+data/metadata/*
+!data/metadata/data_catalogue.json
+*.sqlite
+*.db
+models/trained/
+models/*.joblib
+models/*.pkl
+models/*.json
+
+# Local extraction leftovers
+docs/_prd_extract.txt
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+~$*
