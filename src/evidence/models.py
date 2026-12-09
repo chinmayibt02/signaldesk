@@ -80,6 +80,8 @@ class CitationCheck(BaseModel):
     support_level: Literal["full", "partial", "none"]
     topic_match: bool
     supports_claim: bool
+    numbers_all_found: bool = True
+    missing_numbers: list[str] = Field(default_factory=list)
     reasons: list[str] = Field(default_factory=list)
 
 

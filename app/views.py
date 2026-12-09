@@ -177,19 +177,39 @@ def evidence() -> None:
     st.header("Matching passages")
     if not rows:
         st.info("No evidence matches. Ingest a document before expecting passages here.")
+    else:
+        st.markdown(f"{len(rows)} passages matched.")
+        for row in rows:
+            title = row["source_title"] or row["source_type"]
+            with st.expander(f"{title} · {row['company_id']}", expanded=False):
+                st.markdown(
+                    f"Published {row['publication_date'] or 'undated'} · "
+                    f"page {row['page_number'] or 'n/a'} · "
+                    f"section {row['section'] or 'no section'}"
+                )
+                st.write(row["text"])
+                if row["source_url"]:
+                    st.markdown(f"[Open source document]({row['source_url']})")
+
+    st.header("Citation faithfulness (labelled set)")
+    fixture = ROOT / "tests" / "fixtures" / "evidence" / "labelled_claims.json"
+    if not fixture.is_file():
+        st.caption("Labelled claims fixture is missing.")
         return
-    st.markdown(f"{len(rows)} passages matched.")
-    for row in rows:
-        title = row["source_title"] or row["source_type"]
-        with st.expander(f"{title} · {row['company_id']}", expanded=False):
-            st.markdown(
-                f"Published {row['publication_date'] or 'undated'} · "
-                f"page {row['page_number'] or 'n/a'} · "
-                f"section {row['section'] or 'no section'}"
-            )
-            st.write(row["text"])
-            if row["source_url"]:
-                st.markdown(f"[Open source document]({row['source_url']})")
+    from src.evidence.faithfulness import evaluate_labelled_claims
+
+    report = evaluate_labelled_claims(fixture)
+    metric_cols = st.columns(4)
+    metric_cols[0].metric("Cases", f"{report.n_cases}")
+    metric_cols[1].metric("Validity rate", f"{report.citation_validity_rate:.2%}")
+    metric_cols[2].metric("Supported precision", f"{report.precision_supported:.2%}")
+    metric_cols[3].metric("Adversarial catch", f"{report.adversarial_catch_rate:.2%}")
+    st.markdown(
+        f"Supported recall: **{report.recall_supported:.2%}**. "
+        f"Naive name/word ablation precision: **{report.naive_precision_supported:.2%}** "
+        "(lower is expected — weak overlap over-accepts)."
+    )
+    st.caption(report.ablation_note)
 
 
 def forecast() -> None:
@@ -235,14 +255,40 @@ def forecast() -> None:
         f"calibration `{forecast_row.calibration_method}` · "
         f"data quality: {forecast_row.data_quality_status}"
     )
-    brier = forecast_row.validation_metrics.get("test_brier")
-    logloss = forecast_row.validation_metrics.get("test_log_loss")
-    score_cols = st.columns(2)
+    metrics = forecast_row.validation_metrics
+    brier = metrics.get("test_brier")
+    logloss = metrics.get("test_log_loss")
+    base_brier = metrics.get("base_rate_brier")
+    ci_low = metrics.get("brier_ci_low")
+    ci_high = metrics.get("brier_ci_high")
+    score_cols = st.columns(4)
     if isinstance(brier, float):
         score_cols[0].metric("Test Brier score", f"{brier:.6f}")
+    if isinstance(base_brier, float):
+        score_cols[1].metric("Base-rate Brier", f"{base_brier:.6f}")
+    if isinstance(ci_low, float) and isinstance(ci_high, float):
+        score_cols[2].metric("Brier 95% CI", f"{ci_low:.4f}–{ci_high:.4f}")
     if isinstance(logloss, float):
-        score_cols[1].metric("Test log loss", f"{logloss:.6f}")
-    bins = forecast_row.validation_metrics.get("calibration_bins")
+        score_cols[3].metric("Test log loss", f"{logloss:.6f}")
+    if metrics.get("cross_sectional_features"):
+        st.caption(
+            f"Cross-sectional features enabled ({int(metrics.get('feature_count') or 0)} features). "
+            f"{metrics.get('embargo_note', '')}"
+        )
+    if metrics.get("beats_base_rate") is False:
+        st.warning(str(metrics.get("honesty_note") or "Model does not beat the training base-rate constant."))
+    elif metrics.get("beats_base_rate") is True:
+        st.success("Test Brier beats the training base-rate constant on this embargoed fold.")
+    attribution = metrics.get("feature_attribution")
+    if isinstance(attribution, list) and attribution:
+        st.subheader("Feature attribution")
+        lines = [
+            f"- `{item.get('feature')}`: {float(item.get('importance', 0)):.4f} ({item.get('method')})"
+            for item in attribution[:8]
+            if isinstance(item, dict)
+        ]
+        st.markdown("\n".join(lines) if lines else "No attribution rows.")
+    bins = metrics.get("calibration_bins")
     st.subheader("Calibration")
     if isinstance(bins, list) and bins:
         predicted = [float(item["mean_predicted"]) for item in bins]

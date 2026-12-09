@@ -9,6 +9,7 @@ from pathlib import Path
 
 import joblib
 
+from src.forecasting.cross_section import ALL_FEATURE_NAMES
 from src.forecasting.dataset import FEATURE_NAMES
 from src.forecasting.models import FittedForecast
 from src.forecasting.schemas import Forecast
@@ -61,10 +62,15 @@ class ForecastStore:
             raise ValueError(fitted.reason or "no_forecast_to_store")
         forecast = fitted.forecast
         artifact = self.model_dir / f"{forecast.model_version}.joblib"
+        feature_names = (
+            ALL_FEATURE_NAMES
+            if forecast.validation_metrics.get("cross_sectional_features")
+            else FEATURE_NAMES
+        )
         joblib.dump(
             {
                 "estimator": fitted.estimator,
-                "feature_names": FEATURE_NAMES,
+                "feature_names": list(feature_names),
                 "model_name": forecast.model_name,
             },
             artifact,
@@ -80,7 +86,7 @@ class ForecastStore:
                 (
                     forecast.model_version,
                     forecast.model_name,
-                    json.dumps(FEATURE_NAMES),
+                    json.dumps(list(feature_names)),
                     forecast.training_window,
                     json.dumps(forecast.validation_metrics),
                     str(artifact),

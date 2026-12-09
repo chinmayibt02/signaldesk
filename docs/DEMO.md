@@ -39,6 +39,7 @@ Notes:
 - Filter to `RELIANCE.NS` or `TCS.NS`.
 - Open a DEMO-titled passage and show source title, date, and page/section metadata.
 - State clearly: these passages are seeded synthetic demo documents.
+- Scroll to **Citation faithfulness**: labelled-set validity, supported precision/recall, and the naive ablation gap.
 
 ### 3. Research Desk (3–4 min)
 
@@ -52,8 +53,8 @@ Notes:
 - Select `RELIANCE.NS`.
 - Click **Fit model**.
 - Show the ML probability of outperforming `^NSEI` over 20 sessions.
-- Show Brier score / log loss and the Plotly calibration (reliability) chart.
-- Emphasise: the probability comes from scikit-learn, not Groq.
+- Show test Brier vs base-rate Brier, bootstrap CI, feature attribution, and the Plotly calibration chart.
+- Emphasise: the probability comes from scikit-learn, not Groq. Call out honesty when the model does not beat base rate.
 
 ### 5. Paper Portfolio (2 min)
 

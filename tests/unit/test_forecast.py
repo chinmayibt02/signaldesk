@@ -10,7 +10,8 @@ from src.config.settings import Settings
 from src.data.providers.base import Freshness, PriceBar
 from src.forecasting.dataset import build_dataset
 from src.forecasting.explain import explain_forecast
-from src.forecasting.metrics import brier_score
+from src.forecasting.cross_section import enrich_cross_section
+from src.forecasting.metrics import base_rate_brier, brier_bootstrap_ci, brier_score
 from src.forecasting.models import fit_forecast
 from src.forecasting.store import ForecastStore
 from src.forecasting.validation import chronological_split
@@ -114,6 +115,9 @@ def test_chronological_split_embargo():
 def test_brier_score_known_values():
     assert brier_score([1, 0], [1.0, 0.0]) == 0
     assert brier_score([1, 0], [0.5, 0.5]) == 0.25
+    assert base_rate_brier([1, 0, 1, 1], [1, 1, 0, 1]) == brier_score([1, 0, 1, 1], [0.75] * 4)
+    boot = brier_bootstrap_ci([1, 0, 1, 0], [0.8, 0.2, 0.7, 0.3], n_boot=200, seed=7)
+    assert boot["ci_low"] <= boot["brier"] <= boot["ci_high"]
 
 
 def test_model_probability_is_reproducible_and_persisted(tmp_path):
@@ -125,9 +129,13 @@ def test_model_probability_is_reproducible_and_persisted(tmp_path):
     assert first.forecast is not None and second.forecast is not None
     assert first.forecast.probability_outperform == second.forecast.probability_outperform
     assert first.forecast.model_name
-    assert "test_brier" in first.forecast.validation_metrics
-    assert first.forecast.validation_metrics["gradient_boosting"] == "skipped"
-    bins = first.forecast.validation_metrics["calibration_bins"]
+    metrics = first.forecast.validation_metrics
+    assert "test_brier" in metrics
+    assert "base_rate_brier" in metrics
+    assert "brier_ci_low" in metrics and "brier_ci_high" in metrics
+    assert isinstance(metrics["feature_attribution"], list)
+    assert metrics["gradient_boosting"] == "skipped"
+    bins = metrics["calibration_bins"]
     assert isinstance(bins, list)
     assert bins
     assert {"mean_predicted", "observed_rate", "count"} <= set(bins[0])
@@ -143,6 +151,33 @@ def test_model_probability_is_reproducible_and_persisted(tmp_path):
     assert replayed == saved.probability_outperform
     store.record_outcome(saved.forecast_id, 1, date(2024, 2, 1))
     assert store.get(saved.forecast_id) is not None
+
+
+def test_cross_sectional_features_enrich_and_fit():
+    from src.forecasting.dataset import FEATURE_NAMES, DatasetBuild
+
+    stock_a, bench = _bars(180)
+    stock_b_raw, _ = _bars(180)
+    stock_b = [bar.model_copy(update={"ticker": "TCS.NS"}) for bar in stock_b_raw]
+    built_a = build_dataset(stock_a, bench, "RELIANCE.NS", horizon=5, lookback=60)
+    built_b = build_dataset(stock_b, bench, "TCS.NS", horizon=5, lookback=60)
+    assert built_a.status == "ok" and built_b.status == "ok"
+    panel = enrich_cross_section(built_a.samples + built_b.samples)
+    assert all("ret_20_cs_rank" in sample.features for sample in panel)
+    company = [sample for sample in panel if sample.company_id == "RELIANCE.NS"]
+    fitted = _fit_args(
+        DatasetBuild(
+            status="ok",
+            reason="",
+            samples=company,
+            labelled_rows=sum(1 for sample in company if sample.label is not None),
+            dropped_incomplete=0,
+        )
+    )
+    assert fitted.status == "ok"
+    assert fitted.forecast is not None
+    assert fitted.forecast.validation_metrics["cross_sectional_features"] is True
+    assert fitted.forecast.validation_metrics["feature_count"] > len(FEATURE_NAMES)
 
 
 def test_explanation_must_keep_the_model_probability(tmp_path):

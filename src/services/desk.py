@@ -155,18 +155,48 @@ class DeskService:
         return ForecastStore(self.db_path, self.root / "data" / "models").latest(company_id)
 
     def fit_forecast(self, company_id: str) -> ForecastFitResult:
-        bars = self._bars(company_id)
+        from src.forecasting.cross_section import enrich_cross_section
+        from src.forecasting.dataset import DatasetBuild
+
         benchmark = self._bars(self.settings.signal_desk_benchmark)
-        dataset = build_dataset(
-            bars,
-            benchmark,
-            company_id,
-            horizon=self.settings.forecast_horizon_sessions,
-        )
+        horizon = self.settings.forecast_horizon_sessions
+        panel_samples = []
+        dropped = 0
+        for ticker in self.settings.universe():
+            built = build_dataset(
+                self._bars(ticker),
+                benchmark,
+                ticker,
+                horizon=horizon,
+            )
+            if built.status != "ok":
+                continue
+            panel_samples.extend(built.samples)
+            dropped += built.dropped_incomplete
+        if not panel_samples:
+            bars = self._bars(company_id)
+            dataset = build_dataset(bars, benchmark, company_id, horizon=horizon)
+        else:
+            enriched = enrich_cross_section(panel_samples)
+            company_samples = [sample for sample in enriched if sample.company_id == company_id]
+            labelled = sum(1 for sample in company_samples if sample.label is not None)
+            if labelled == 0:
+                return {
+                    "status": "insufficient",
+                    "detail": "No labelled sessions remain after cross-sectional enrichment.",
+                    "forecast": None,
+                }
+            dataset = DatasetBuild(
+                status="ok",
+                reason="",
+                samples=company_samples,
+                labelled_rows=labelled,
+                dropped_incomplete=dropped,
+            )
         fitted = fit_forecast(
             dataset,
             benchmark=self.settings.signal_desk_benchmark,
-            horizon=self.settings.forecast_horizon_sessions,
+            horizon=horizon,
             min_train=self.settings.forecast_min_train_sessions,
             seed=self.settings.forecast_random_seed,
         )

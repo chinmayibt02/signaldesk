@@ -10,13 +10,16 @@ import pymupdf
 
 from src.config.settings import Settings
 from src.evidence.chunking import chunk_pages, content_hash
-from src.evidence.citation_validator import CitationValidator
+from src.evidence.citation_validator import CitationValidator, numbers_in_span
 from src.evidence.claim_verifier import ClaimVerifier
+from src.evidence.faithfulness import evaluate_labelled_claims, predict_label
 from src.evidence.ingestion import DocumentIngestor
 from src.evidence.ledger import EvidenceLedger, new_id
 from src.evidence.models import EvidenceRecord, PageText
 from src.evidence.retrieval import EvidenceRetriever
 from src.llm.client import GroqLLMClient
+
+_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "evidence"
 
 
 class Completion:
@@ -369,6 +372,57 @@ def test_no_evidence_does_not_call_groq_or_verify_the_claim(tmp_path: Path):
     )
     assert claim.verification_status == "INSUFFICIENT_EVIDENCE"
     assert claim.supporting_evidence_ids == []
+
+
+def test_numbers_in_span_hard_check(tmp_path: Path):
+    ok, missing = numbers_in_span("Revenue was Rs 100 crore", "Revenue was Rs 100 crore.")
+    assert ok is True
+    assert missing == []
+    bad, missing_bad = numbers_in_span("Revenue was Rs 250 crore", "Revenue was Rs 100 crore.")
+    assert bad is False
+    assert missing_bad == ["250"]
+    ledger, _ingestor = _stack(tmp_path)
+    record = _add(ledger, "Revenue was Rs 100 crore.", "annual_report", date(2024, 5, 1))
+    validator = CitationValidator(ledger)
+    swapped = validator.validate(
+        evidence_id=record.evidence_id,
+        company_id="RELIANCE.NS",
+        claim_text="Revenue was Rs 250 crore",
+        document_id=record.document_id,
+    )
+    assert swapped.numbers_all_found is False
+    assert swapped.missing_numbers == ["250"]
+    assert swapped.supports_claim is False
+    partial_record = _add(
+        ledger,
+        "Revenue was 2001 crore while other line items were not detailed.",
+        "annual_report",
+        date(2024, 5, 2),
+    )
+    partial = validator.validate(
+        evidence_id=partial_record.evidence_id,
+        company_id="RELIANCE.NS",
+        claim_text="Revenue was 2001 crore and net profit was 301 crore.",
+        document_id=partial_record.document_id,
+    )
+    assert partial.numbers_all_found is False
+    assert partial.support_level == "partial"
+    assert partial.supports_claim is False
+
+
+def test_labelled_faithfulness_metrics():
+    report = evaluate_labelled_claims(_FIXTURES / "labelled_claims.json")
+    assert report.n_cases >= 50
+    assert report.citation_validity_rate >= 0.9
+    assert report.precision_supported >= 0.9
+    assert report.recall_supported >= 0.9
+    assert report.adversarial_catch_rate >= 0.9
+    assert report.naive_precision_supported < report.precision_supported
+    assert predict_label(
+        "Revenue reached 1010 crore in the reported year.",
+        "In the reported year, consolidated revenue reached 1010 crore with steady margins.",
+        "DEMO.NS",
+    ) == "supported"
 
 
 def test_fabricated_citation_fails_validation(tmp_path: Path):

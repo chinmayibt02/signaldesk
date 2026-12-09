@@ -1,0 +1,405 @@
+{
+  "version": 1,
+  "claims": [
+    {
+      "id": "sup_01",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1010 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1010 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_02",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1020 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1020 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_03",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1030 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1030 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_04",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1040 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1040 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_05",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1050 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1050 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_06",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1060 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1060 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_07",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1070 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1070 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_08",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1080 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1080 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_09",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1090 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1090 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_10",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1100 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1100 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_11",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1110 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1110 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_12",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1120 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1120 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_13",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1130 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1130 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_14",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1140 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1140 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "sup_15",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 1150 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1150 crore with steady margins.",
+      "adversarial": false
+    },
+    {
+      "id": "unsup_01",
+      "label": "unsupported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 5001 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1001 crore with steady margins.",
+      "adversarial": true
+    },
+    {
+      "id": "unsup_02",
+      "label": "unsupported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 5002 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1002 crore with steady margins.",
+      "adversarial": true
+    },
+    {
+      "id": "unsup_03",
+      "label": "unsupported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 5003 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1003 crore with steady margins.",
+      "adversarial": true
+    },
+    {
+      "id": "unsup_04",
+      "label": "unsupported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 5004 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1004 crore with steady margins.",
+      "adversarial": true
+    },
+    {
+      "id": "unsup_05",
+      "label": "unsupported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 5005 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1005 crore with steady margins.",
+      "adversarial": true
+    },
+    {
+      "id": "unsup_06",
+      "label": "unsupported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 5006 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1006 crore with steady margins.",
+      "adversarial": true
+    },
+    {
+      "id": "unsup_07",
+      "label": "unsupported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 5007 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1007 crore with steady margins.",
+      "adversarial": true
+    },
+    {
+      "id": "unsup_08",
+      "label": "unsupported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 5008 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1008 crore with steady margins.",
+      "adversarial": true
+    },
+    {
+      "id": "unsup_09",
+      "label": "unsupported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 5009 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1009 crore with steady margins.",
+      "adversarial": true
+    },
+    {
+      "id": "unsup_10",
+      "label": "unsupported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue reached 5010 crore in the reported year.",
+      "passage": "In the reported year, consolidated revenue reached 1010 crore with steady margins.",
+      "adversarial": true
+    },
+    {
+      "id": "part_01",
+      "label": "partial",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue was 2001 crore and net profit was 301 crore.",
+      "passage": "Revenue was 2001 crore while other line items were not detailed.",
+      "adversarial": false
+    },
+    {
+      "id": "part_02",
+      "label": "partial",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue was 2002 crore and net profit was 302 crore.",
+      "passage": "Revenue was 2002 crore while other line items were not detailed.",
+      "adversarial": false
+    },
+    {
+      "id": "part_03",
+      "label": "partial",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue was 2003 crore and net profit was 303 crore.",
+      "passage": "Revenue was 2003 crore while other line items were not detailed.",
+      "adversarial": false
+    },
+    {
+      "id": "part_04",
+      "label": "partial",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue was 2004 crore and net profit was 304 crore.",
+      "passage": "Revenue was 2004 crore while other line items were not detailed.",
+      "adversarial": false
+    },
+    {
+      "id": "part_05",
+      "label": "partial",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue was 2005 crore and net profit was 305 crore.",
+      "passage": "Revenue was 2005 crore while other line items were not detailed.",
+      "adversarial": false
+    },
+    {
+      "id": "part_06",
+      "label": "partial",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue was 2006 crore and net profit was 306 crore.",
+      "passage": "Revenue was 2006 crore while other line items were not detailed.",
+      "adversarial": false
+    },
+    {
+      "id": "part_07",
+      "label": "partial",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue was 2007 crore and net profit was 307 crore.",
+      "passage": "Revenue was 2007 crore while other line items were not detailed.",
+      "adversarial": false
+    },
+    {
+      "id": "part_08",
+      "label": "partial",
+      "company_id": "DEMO.NS",
+      "claim_text": "Revenue was 2008 crore and net profit was 308 crore.",
+      "passage": "Revenue was 2008 crore while other line items were not detailed.",
+      "adversarial": false
+    },
+    {
+      "id": "contra_01",
+      "label": "contradicted",
+      "company_id": "DEMO.NS",
+      "claim_text": "The company reported a net loss of 51 crore.",
+      "passage": "The company reported a net profit of 51 crore for the quarter.",
+      "adversarial": true
+    },
+    {
+      "id": "contra_02",
+      "label": "contradicted",
+      "company_id": "DEMO.NS",
+      "claim_text": "The company reported a net loss of 52 crore.",
+      "passage": "The company reported a net profit of 52 crore for the quarter.",
+      "adversarial": true
+    },
+    {
+      "id": "contra_03",
+      "label": "contradicted",
+      "company_id": "DEMO.NS",
+      "claim_text": "The company reported a net loss of 53 crore.",
+      "passage": "The company reported a net profit of 53 crore for the quarter.",
+      "adversarial": true
+    },
+    {
+      "id": "contra_04",
+      "label": "contradicted",
+      "company_id": "DEMO.NS",
+      "claim_text": "The company reported a net loss of 54 crore.",
+      "passage": "The company reported a net profit of 54 crore for the quarter.",
+      "adversarial": true
+    },
+    {
+      "id": "contra_05",
+      "label": "contradicted",
+      "company_id": "DEMO.NS",
+      "claim_text": "The company reported a net loss of 55 crore.",
+      "passage": "The company reported a net profit of 55 crore for the quarter.",
+      "adversarial": true
+    },
+    {
+      "id": "contra_06",
+      "label": "contradicted",
+      "company_id": "DEMO.NS",
+      "claim_text": "The company reported a net loss of 56 crore.",
+      "passage": "The company reported a net profit of 56 crore for the quarter.",
+      "adversarial": true
+    },
+    {
+      "id": "contra_07",
+      "label": "contradicted",
+      "company_id": "DEMO.NS",
+      "claim_text": "The company reported a net loss of 57 crore.",
+      "passage": "The company reported a net profit of 57 crore for the quarter.",
+      "adversarial": true
+    },
+    {
+      "id": "contra_08",
+      "label": "contradicted",
+      "company_id": "DEMO.NS",
+      "claim_text": "The company reported a net loss of 58 crore.",
+      "passage": "The company reported a net profit of 58 crore for the quarter.",
+      "adversarial": true
+    },
+    {
+      "id": "words_01",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Operating margins remained positive across retail and digital segments.",
+      "passage": "Operating margins remained positive across retail and digital segments during the year.",
+      "adversarial": false
+    },
+    {
+      "id": "words_02",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Operating margins remained positive across retail and digital segments.",
+      "passage": "Operating margins remained positive across retail and digital segments during the year.",
+      "adversarial": false
+    },
+    {
+      "id": "words_03",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Operating margins remained positive across retail and digital segments.",
+      "passage": "Operating margins remained positive across retail and digital segments during the year.",
+      "adversarial": false
+    },
+    {
+      "id": "words_04",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Operating margins remained positive across retail and digital segments.",
+      "passage": "Operating margins remained positive across retail and digital segments during the year.",
+      "adversarial": false
+    },
+    {
+      "id": "words_05",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Operating margins remained positive across retail and digital segments.",
+      "passage": "Operating margins remained positive across retail and digital segments during the year.",
+      "adversarial": false
+    },
+    {
+      "id": "words_06",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Operating margins remained positive across retail and digital segments.",
+      "passage": "Operating margins remained positive across retail and digital segments during the year.",
+      "adversarial": false
+    },
+    {
+      "id": "words_07",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Operating margins remained positive across retail and digital segments.",
+      "passage": "Operating margins remained positive across retail and digital segments during the year.",
+      "adversarial": false
+    },
+    {
+      "id": "words_08",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Operating margins remained positive across retail and digital segments.",
+      "passage": "Operating margins remained positive across retail and digital segments during the year.",
+      "adversarial": false
+    },
+    {
+      "id": "words_09",
+      "label": "supported",
+      "company_id": "DEMO.NS",
+      "claim_text": "Operating margins remained positive across retail and digital segments.",
+      "passage": "Operating margins remained positive across retail and digital segments during the year.",
+      "adversarial": false
+    }
+  ]
+}

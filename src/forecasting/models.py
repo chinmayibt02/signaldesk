@@ -17,8 +17,10 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from src.evidence.ledger import new_id
+from src.forecasting.attribution import feature_attribution
+from src.forecasting.cross_section import ALL_FEATURE_NAMES, CS_FEATURE_NAMES
 from src.forecasting.dataset import FEATURE_NAMES, DatasetBuild, Sample
-from src.forecasting.metrics import brier_score, log_loss
+from src.forecasting.metrics import base_rate_brier, brier_bootstrap_ci, brier_score, log_loss
 from src.forecasting.schemas import Forecast
 from src.forecasting.validation import chronological_split
 
@@ -53,7 +55,8 @@ def fit_forecast(
     if labels != {0, 1}:
         reason = "The training window contains one class, so no probability model was fit."
         return FittedForecast(None, None, "insufficient", reason)
-    train_x, train_y = _matrix(split.train)
+    feature_names = _feature_names(split.train)
+    train_x, train_y = _matrix(split.train, feature_names)
     logistic = Pipeline(
         [
             ("scaler", StandardScaler()),
@@ -86,12 +89,15 @@ def fit_forecast(
     if len(select_rows) >= 8 and len({row.label for row in calibrate_rows}) == 2:
         for name, _method, estimator in list(candidates):
             for method in ("sigmoid", "isotonic"):
-                wrapped = _calibrate(estimator, calibrate_rows, method)
+                wrapped = _calibrate(estimator, calibrate_rows, method, feature_names)
                 if wrapped is not None:
                     calibrated.append((name, method, wrapped))
     pool = candidates + calibrated
-    select_x, select_y = _matrix(select_rows) if select_rows else (train_x, train_y)
-    scored = [(name, method, estimator, _brier(estimator, select_x, select_y)) for name, method, estimator in pool]
+    select_x, select_y = _matrix(select_rows, feature_names) if select_rows else (train_x, train_y)
+    scored = [
+        (name, method, estimator, _brier(estimator, select_x, select_y))
+        for name, method, estimator in pool
+    ]
     scored.sort(key=lambda item: item[3])
     best_name, best_method, best_estimator, selection_brier = scored[0]
     if best_method != "none":
@@ -99,39 +105,73 @@ def fit_forecast(
             next(estimator for name, method, estimator in candidates if name == best_name and method == "none"),
             split.validation,
             best_method,
+            feature_names,
         )
         if refit is not None:
             best_estimator = refit
-    test_x, test_y = _matrix(split.test)
+    test_x, test_y = _matrix(split.test, feature_names)
     test_probability = _proba(best_estimator, test_x)
     baseline_probability = _proba(logistic, test_x)
+    test_brier = brier_score(test_y, test_probability)
+    base_brier = base_rate_brier(test_y, train_y)
+    boot = brier_bootstrap_ci(test_y, test_probability, seed=seed)
     metrics: dict[str, object] = {
         "selection_brier": selection_brier,
-        "test_brier": brier_score(test_y, test_probability),
+        "test_brier": test_brier,
         "baseline_logistic_test_brier": brier_score(test_y, baseline_probability),
+        "base_rate_brier": base_brier,
+        "beats_base_rate": bool(test_brier < base_brier),
+        "brier_ci_low": boot["ci_low"],
+        "brier_ci_high": boot["ci_high"],
+        "brier_bootstrap_n": boot["n_boot"],
         "test_log_loss": log_loss(test_y, test_probability),
         "gradient_boosting": boosting_note,
         "train_rows": float(len(split.train)),
         "validation_rows": float(len(split.validation)),
         "test_rows": float(len(split.test)),
+        "feature_count": float(len(feature_names)),
+        "cross_sectional_features": bool(feature_names == ALL_FEATURE_NAMES),
+        "label_horizon_sessions": float(horizon),
+        "embargo_note": (
+            "Train/validation/test use label_end embargo so overlapping horizon labels "
+            "do not leak across splits. Daily rows within a fold still overlap; "
+            "bootstrap CI resamples embargoed test rows, not independent events."
+        ),
         "calibration_bins": _reliability_bins(test_y, test_probability),
+        "feature_attribution": feature_attribution(
+            best_estimator if best_method == "none" else logistic,
+            split.train,
+            feature_names,
+            seed=seed,
+        ),
     }
+    if not metrics["beats_base_rate"]:
+        metrics["honesty_note"] = (
+            "Model test Brier does not beat the training base-rate constant. "
+            "Prefer the reliability curve over any claim of forecast edge."
+        )
     if len(set(test_y)) == 2:
         metrics["test_roc_auc"] = float(roc_auc_score(test_y, test_probability))
-        metrics["test_precision"] = float(precision_score(test_y, [int(value >= 0.5) for value in test_probability], zero_division=0))
-        metrics["test_recall"] = float(recall_score(test_y, [int(value >= 0.5) for value in test_probability], zero_division=0))
-    forecast_sample = _forecast_sample(dataset.samples, split.train[-1].prediction_date)
+        metrics["test_precision"] = float(
+            precision_score(test_y, [int(value >= 0.5) for value in test_probability], zero_division=0)
+        )
+        metrics["test_recall"] = float(
+            recall_score(test_y, [int(value >= 0.5) for value in test_probability], zero_division=0)
+        )
+    forecast_sample = _forecast_sample(dataset.samples, split.train[-1].prediction_date, feature_names)
     if forecast_sample is None:
         reason = "No feature row sits after the training window, so no current forecast was stored."
         return FittedForecast(None, None, "insufficient", reason)
-    probability = float(_proba(best_estimator, _matrix([forecast_sample])[0])[0])
+    probability = float(_proba(best_estimator, _matrix([forecast_sample], feature_names)[0])[0])
     window = f"{split.train[0].prediction_date.isoformat()}..{split.train[-1].prediction_date.isoformat()}"
     version = hashlib.sha256(
-        f"{best_name}|{best_method}|{window}|{seed}|{','.join(FEATURE_NAMES)}".encode()
+        f"{best_name}|{best_method}|{window}|{seed}|{','.join(feature_names)}".encode()
     ).hexdigest()[:16]
     quality = "ok" if boosting_note == "fit" or boosting_note == "skipped" else "limited"
     if dataset.dropped_incomplete:
         quality = f"limited: {dataset.dropped_incomplete} sessions dropped for incomplete features"
+    if not metrics["beats_base_rate"]:
+        quality = f"{quality}; no_edge_vs_base_rate"
     forecast = Forecast(
         forecast_id=new_id(),
         company_id=forecast_sample.company_id,
@@ -150,8 +190,22 @@ def fit_forecast(
     return FittedForecast(best_estimator, forecast, "ok", "")
 
 
-def _forecast_sample(samples: list[Sample], train_end: object) -> Sample | None:
-    eligible = [sample for sample in samples if sample.prediction_date > train_end and len(sample.features) == len(FEATURE_NAMES)]
+def _feature_names(rows: list[Sample]) -> tuple[str, ...]:
+    if rows and all(name in rows[0].features for name in CS_FEATURE_NAMES):
+        return ALL_FEATURE_NAMES
+    return FEATURE_NAMES
+
+
+def _forecast_sample(
+    samples: list[Sample],
+    train_end: object,
+    feature_names: tuple[str, ...],
+) -> Sample | None:
+    eligible = [
+        sample
+        for sample in samples
+        if sample.prediction_date > train_end and all(name in sample.features for name in feature_names)
+    ]
     if not eligible:
         return None
     return max(eligible, key=lambda sample: sample.prediction_date)
@@ -175,11 +229,11 @@ class _FrozenCalibrator:
         return np.column_stack([1.0 - calibrated, calibrated])
 
 
-def _calibrate(estimator, rows: list[Sample], method: str):
+def _calibrate(estimator, rows: list[Sample], method: str, feature_names: tuple[str, ...]):
     labels = {row.label for row in rows}
     if labels != {0, 1}:
         return None
-    matrix, target = _matrix(rows)
+    matrix, target = _matrix(rows, feature_names)
     raw = np.array(_proba(estimator, matrix))
     try:
         if method == "sigmoid":
@@ -196,8 +250,8 @@ def _calibrate(estimator, rows: list[Sample], method: str):
     return _FrozenCalibrator(estimator, method, calibrator)
 
 
-def _matrix(rows: list[Sample]) -> tuple[np.ndarray, list[int]]:
-    matrix = np.array([[row.features[name] for name in FEATURE_NAMES] for row in rows], dtype=float)
+def _matrix(rows: list[Sample], feature_names: tuple[str, ...]) -> tuple[np.ndarray, list[int]]:
+    matrix = np.array([[row.features[name] for name in feature_names] for row in rows], dtype=float)
     target = [int(row.label or 0) for row in rows]
     return matrix, target
 
