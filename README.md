@@ -627,7 +627,7 @@ Optional Streamlit UI:
 streamlit run streamlit_app.py
 ```
 
-> **Hosting note:** The primary UI is the React desk served by FastAPI (`uvicorn api.main:app`). Locally: `cd frontend && npm install && npm run dev` (proxies `/api` to port 8000) plus `uvicorn api.main:app --reload --port 8000`. Production: `npm run build` then Render (`render.yaml`) serves `frontend/dist` from the same process. Streamlit (`streamlit run streamlit_app.py`) remains available as a secondary UI. Vercel’s `index.py` is a landing page only; set `SIGNALDESK_APP_URL` to redirect to the real app.
+> **Hosting note:** The primary UI is the React desk + FastAPI API. Locally: `uvicorn api.main:app --reload --port 8000` and `cd frontend && npm run dev` (proxies `/api`). **Render** (`render.yaml`) builds the SPA and serves it from the same uvicorn process. **Vercel Services** (`vercel.json`): public `frontend` (Vite) at `/*` and public `signaldesk` (FastAPI) at `/api/*` — no service bindings (browser same-origin `/api`). Set env vars (`GROQ_API_KEY`, `LLM_MODEL`, …) on the Vercel project. Streamlit remains optional.
 
 ---
 

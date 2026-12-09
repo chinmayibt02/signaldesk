@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any, Literal
 
@@ -26,7 +27,10 @@ app.add_middleware(
         "http://127.0.0.1:5173",
         "http://localhost:4173",
         "http://127.0.0.1:4173",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
     ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -184,6 +188,13 @@ def shock(body: ShockBody) -> dict[str, Any]:
 
 
 def _mount_frontend() -> None:
+    """Serve the SPA from this process (Render / local single-port).
+
+    On Vercel Services the Vite ``frontend`` service owns ``/*`` and this API
+    only receives ``/api/*``, so skip the static mount there.
+    """
+    if os.getenv("VERCEL") == "1" and os.getenv("SIGNALDESK_SERVE_SPA", "").strip() != "1":
+        return
     assets = FRONTEND_DIST / "assets"
     if assets.is_dir():
         app.mount("/assets", StaticFiles(directory=assets), name="assets")
