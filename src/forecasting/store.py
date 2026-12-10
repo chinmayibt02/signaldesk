@@ -6,13 +6,12 @@ import json
 import sqlite3
 from datetime import date, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import joblib
-
-from src.forecasting.cross_section import ALL_FEATURE_NAMES
-from src.forecasting.dataset import FEATURE_NAMES
-from src.forecasting.models import FittedForecast
 from src.forecasting.schemas import Forecast
+
+if TYPE_CHECKING:
+    from src.forecasting.models import FittedForecast
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS model_versions (
@@ -58,6 +57,11 @@ class ForecastStore:
             connection.executescript(SCHEMA)
 
     def save(self, fitted: FittedForecast) -> Forecast:
+        import joblib
+
+        from src.forecasting.cross_section import ALL_FEATURE_NAMES
+        from src.forecasting.dataset import FEATURE_NAMES
+
         if fitted.status != "ok" or fitted.forecast is None or fitted.estimator is None:
             raise ValueError(fitted.reason or "no_forecast_to_store")
         forecast = fitted.forecast
@@ -120,6 +124,8 @@ class ForecastStore:
         return forecast
 
     def load_estimator(self, model_version: str):
+        import joblib
+
         with self._connect() as connection:
             row = connection.execute(
                 "SELECT artifact_path FROM model_versions WHERE model_version = ?",

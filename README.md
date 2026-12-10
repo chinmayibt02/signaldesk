@@ -627,7 +627,7 @@ Optional Streamlit UI:
 streamlit run streamlit_app.py
 ```
 
-> **Hosting note:** The primary UI is the React desk + FastAPI API. Locally: `uvicorn api.main:app --reload --port 8000` and `cd frontend && npm run dev` (proxies `/api`). **Render** (`render.yaml`) builds the SPA and serves it from the same uvicorn process. **Vercel Services** (`vercel.json`): public `frontend` (Vite) at `/*` and public `signaldesk` (FastAPI) at `/api/*` — no service bindings (browser same-origin `/api`). Set env vars (`GROQ_API_KEY`, `LLM_MODEL`, …) on the Vercel project. Streamlit remains optional.
+> **Hosting note:** The primary UI is the React desk + FastAPI API. Locally: `uvicorn api.main:app --reload --port 8000` and `cd frontend && npm run dev` (proxies `/api`). **Render** (`render.yaml`) builds the SPA and serves it from the same uvicorn process. **Vercel Services** (`vercel.json`): public `frontend` (Vite) at `/*` and public `signaldesk` (FastAPI) at `/api/*` — no service bindings (browser same-origin `/api`). The Vercel API image uses slim `requirements-vercel.txt` (Hobby ~225 MB limit), so Forecast Lab model **fits** need local/Render; reading stored forecasts / research / portfolio still work when SQLite data is present. Set env vars (`GROQ_API_KEY`, `LLM_MODEL`, …) on the Vercel project. Streamlit remains optional.
 
 ---
 

@@ -14,10 +14,7 @@ from src.data.storage.market_storage import MarketStorage
 from src.data.validation.market_validation import STALE_AFTER_DAYS
 from src.evidence.ledger import EvidenceLedger
 from src.evidence.retrieval import EvidenceRetriever
-from src.forecasting.dataset import build_dataset
-from src.forecasting.models import fit_forecast
 from src.forecasting.schemas import Forecast
-from src.forecasting.store import ForecastStore
 from src.llm.client import GroqLLMClient
 from src.portfolio.engine import Order, RiskLimits, new_account, submit_order
 from src.portfolio.metrics import performance
@@ -32,7 +29,7 @@ from src.services.results import (
     PortfolioView,
     ResearchResult,
 )
-from src.shock.lab import ScenarioResult, ShockLab
+from src.shock.lab import ScenarioResult
 
 
 class DeskService:
@@ -155,11 +152,27 @@ class DeskService:
     def latest_forecast(self, company_id: str) -> Forecast | None:
         if not self._table("forecasts"):
             return None
+        try:
+            from src.forecasting.store import ForecastStore
+        except ImportError:
+            return None
         return ForecastStore(self.db_path, self.root / "data" / "models").latest(company_id)
 
     def fit_forecast(self, company_id: str) -> ForecastFitResult:
-        from src.forecasting.cross_section import enrich_cross_section
-        from src.forecasting.dataset import DatasetBuild
+        try:
+            from src.forecasting.cross_section import enrich_cross_section
+            from src.forecasting.dataset import DatasetBuild, build_dataset
+            from src.forecasting.models import fit_forecast
+            from src.forecasting.store import ForecastStore
+        except ImportError as exc:
+            return {
+                "status": "insufficient",
+                "detail": (
+                    "Forecast Lab needs scikit-learn/pandas (not installed on this slim "
+                    f"Vercel image): {exc}. Use local or Render for model fits."
+                ),
+                "forecast": None,
+            }
 
         benchmark = self._bars(self.settings.signal_desk_benchmark)
         horizon = self.settings.forecast_horizon_sessions
@@ -313,6 +326,8 @@ class DeskService:
         )
 
     def run_shock(self, name: str, company_id: str) -> ScenarioResult:
+        from src.shock.lab import ShockLab
+
         lab = ShockLab(GroqLLMClient(self.settings), self.root / "data" / "shock")
         bars = self._bars(company_id)
         benchmark = self._bars(self.settings.signal_desk_benchmark)

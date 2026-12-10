@@ -6,9 +6,12 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
-import pandas as pd
-
 from src.data.providers.base import Freshness, PriceBar
+
+try:
+    import pandas as pd
+except ImportError:  # Vercel slim image omits pandas
+    pd = None
 
 ADJUSTMENT_METHOD = "yahoo_chart_adjclose"
 _KOLKATA_NAMES = {"Asia/Kolkata", "Asia/Calcutta"}
@@ -20,11 +23,14 @@ def parse_decimal(value: object) -> Decimal | None:
         return None
     if isinstance(value, Decimal):
         return value if value.is_finite() else None
-    try:
-        if pd.isna(value):
-            return None
-    except TypeError:
-        pass
+    if pd is not None:
+        try:
+            if pd.isna(value):
+                return None
+        except TypeError:
+            pass
+    if isinstance(value, float) and value != value:  # NaN
+        return None
     try:
         number = Decimal(str(value))
     except (InvalidOperation, ValueError):

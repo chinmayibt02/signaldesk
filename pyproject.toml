@@ -5,7 +5,7 @@ description = "Autonomous AI research desk for Indian equities"
 requires-python = ">=3.11"
 
 [tool.vercel]
-entrypoint = "index:app"
+entrypoint = "api.main:app"
 
 [tool.ruff]
 line-length = 120
