@@ -156,7 +156,7 @@ class DeskService:
             from src.forecasting.store import ForecastStore
         except ImportError:
             return None
-        return ForecastStore(self.db_path, self.root / "data" / "models").latest(company_id)
+        return ForecastStore(self.db_path, self.settings.signal_desk_data_dir / "models").latest(company_id)
 
     def fit_forecast(self, company_id: str) -> ForecastFitResult:
         try:
@@ -231,7 +231,7 @@ class DeskService:
         )
         if fitted.status != "ok" or fitted.forecast is None:
             return {"status": "insufficient", "detail": fitted.reason, "forecast": None}
-        ForecastStore(self.db_path, self.root / "data" / "models").save(fitted)
+        ForecastStore(self.db_path, self.settings.signal_desk_data_dir / "models").save(fitted)
         return {"status": "ok", "detail": "", "forecast": fitted.forecast}
 
     def sector_for(self, ticker: str) -> str | None:
@@ -328,7 +328,7 @@ class DeskService:
     def run_shock(self, name: str, company_id: str) -> ScenarioResult:
         from src.shock.lab import ShockLab
 
-        lab = ShockLab(GroqLLMClient(self.settings), self.root / "data" / "shock")
+        lab = ShockLab(GroqLLMClient(self.settings), self.settings.signal_desk_data_dir / "shock")
         bars = self._bars(company_id)
         benchmark = self._bars(self.settings.signal_desk_benchmark)
         if name == "rbi":
@@ -340,7 +340,7 @@ class DeskService:
     def _bars(self, ticker: str) -> list[PriceBar]:
         if not self._table("price_bars"):
             return []
-        return MarketStorage(self.root / "data", self.db_path).load_bars(ticker)
+        return MarketStorage(self.settings.signal_desk_data_dir, self.db_path).load_bars(ticker)
 
     def _latest_prices(self, tickers: list[str]) -> dict[str, Decimal]:
         prices: dict[str, Decimal] = {}

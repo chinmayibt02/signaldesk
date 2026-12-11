@@ -6,6 +6,8 @@ and keep running on historical data.
 
 from __future__ import annotations
 
+import os
+import shutil
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal
@@ -109,9 +111,34 @@ def load_settings(root: Path) -> Settings:
         data_dir = root / data_dir
     if not db_path.is_absolute():
         db_path = root / db_path
+
+    # Vercel (and similar) ship a read-only app image; only /tmp is writable.
+    if os.getenv("VERCEL") == "1" or os.getenv("SIGNALDESK_USE_TMP_DATA", "").strip() == "1":
+        data_dir, db_path = _writable_runtime_paths(root, data_dir, db_path)
+
     return settings.model_copy(
         update={
             "signal_desk_data_dir": data_dir,
             "signal_desk_db_path": db_path,
         }
     )
+
+
+def _writable_runtime_paths(root: Path, data_dir: Path, db_path: Path) -> tuple[Path, Path]:
+    """Copy packaged SQLite into /tmp when the bundle path is not writable."""
+    tmp_root = Path(os.getenv("SIGNALDESK_TMP_DIR", "/tmp/signaldesk"))
+    tmp_root.mkdir(parents=True, exist_ok=True)
+    tmp_db_dir = tmp_root / "database"
+    tmp_db_dir.mkdir(parents=True, exist_ok=True)
+    (tmp_root / "models").mkdir(parents=True, exist_ok=True)
+    (tmp_root / "shock").mkdir(parents=True, exist_ok=True)
+
+    dest_db = tmp_db_dir / "signal_desk.sqlite"
+    packaged_db = root / "data" / "database" / "signal_desk.sqlite"
+    if not dest_db.is_file():
+        if packaged_db.is_file():
+            shutil.copy2(packaged_db, dest_db)
+        else:
+            # Empty file so SQLite can open; stores create schema on first use.
+            dest_db.touch()
+    return tmp_root, dest_db
